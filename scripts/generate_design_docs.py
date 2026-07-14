@@ -350,6 +350,22 @@ def make_wireframes():
     path=ASSETS/"wireframes.png"; img.save(path); return path
 
 
+def make_ui_pair(left_name, right_name, left_label, right_label, output_name):
+    screen_dir = OUT / "screenshots"
+    canvas = Image.new("RGB", (900, 1010), "#EEF1F4")
+    draw = ImageDraw.Draw(canvas)
+    for index, (name, label) in enumerate(((left_name, left_label), (right_name, right_label))):
+        source = Image.open(screen_dir / f"{name}.png").convert("RGB")
+        source.thumbnail((390, 844))
+        x = 40 + index * 430
+        draw.rounded_rectangle((x - 8, 75, x + 398, 935), radius=18, fill="white", outline="#C5D0D9", width=3)
+        canvas.paste(source, (x, 85))
+        draw.text((x, 24), label, font=font(25, True), fill="#17365D")
+    path = ASSETS / output_name
+    canvas.save(path)
+    return path
+
+
 def add_figure(doc, path, caption, width=6.25):
     p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.keep_with_next = True
@@ -358,7 +374,7 @@ def add_figure(doc, path, caption, width=6.25):
     set_font(c.add_run(caption),9,False,GRAY,True)
 
 
-ARCH=make_architecture(); FLOW=make_flow(); ER=make_er(); WIRES=make_wireframes()
+ARCH=make_architecture(); FLOW=make_flow(); ER=make_er()
 
 
 def save(doc, name):
@@ -434,12 +450,28 @@ def detailed():
 
 
 def prototype():
-    doc=setup_doc("页面原型设计说明书","信息架构、响应式布局、页面线框与交互规范")
+    doc=setup_doc("页面原型设计说明书","信息架构、响应式布局、真实页面截图与交互规范")
     add_heading(doc,"1 设计目标",1); add_para(doc,"界面服务于高校日常信息管理，强调清晰、克制、可扫描和重复操作效率。手机端保持 H5 单列流程，PC 端采用宽屏工作台；同一业务路由共享数据与交互语义。")
     add_heading(doc,"2 信息架构",1); add_table(doc,["路由","页面","角色","任务"],ROUTES,[1600,1900,1600,4260])
     add_heading(doc,"3 视觉与控件规范",1); add_table(doc,["要素","规范"],[("色彩","主色用于命令与选中状态；成功/警告/危险使用语义色；背景保持中性"),("字体","中文使用系统无衬线字体；页面标题、区块标题、正文三级层级"),("圆角","卡片和弹窗不超过 8 px；按钮按现有 Vant 体系"),("按钮","图标用于常见工具，文字用于明确命令；危险操作二次确认"),("表单","标签清晰，必填与错误就地提示，提交期间禁用并显示进度"),("反馈","Toast 用于轻反馈，Dialog 用于确认，空状态提供下一步动作"),("可访问性","触控目标不小于 44 px，文本与背景保持足够对比度")],[1900,7460])
-    add_heading(doc,"4 关键页面线框",1); add_figure(doc,WIRES,"图 1 六类关键页面低保真线框",6.3)
-    add_heading(doc,"5 页面详细原型",1)
+    pairs = [
+        make_ui_pair("mobile-login", "mobile-index", "登录页", "辅导员工作台", "ui-login-index.png"),
+        make_ui_pair("mobile-form", "mobile-record", "个人信息填报", "信息审核记录", "ui-form-record.png"),
+        make_ui_pair("mobile-contact", "mobile-mine", "通讯录", "个人中心", "ui-contact-mine.png"),
+        make_ui_pair("mobile-ai", "mobile-mail", "AI 助手", "邮箱中心", "ui-ai-mail.png"),
+    ]
+    add_heading(doc,"4 真实页面截图",1)
+    add_para(doc,"以下截图由 Playwright 在本地实际运行系统中采集：移动端视口 390×844，PC 端视口 1440×900。截图使用测试账号与测试数据，不包含任何 API Key、邮箱授权码或云服务密钥。")
+    captions = ["图 1 登录页与辅导员工作台", "图 2 信息填报与审核记录", "图 3 通讯录与个人中心", "图 4 AI 助手与邮箱中心（本地演示环境未注入外部服务密钥）"]
+    for pair, caption in zip(pairs, captions):
+        doc.add_page_break(); add_figure(doc, pair, caption, 5.55)
+    doc.add_page_break(); add_heading(doc,"4.1 PC 管理工作台",2)
+    add_figure(doc, OUT/"screenshots"/"desktop-admin.png", "图 5 管理员 PC 工作台真实截图", 6.3)
+    add_para(doc,"管理员页面在宽屏下展示统计指标、审核/变更/用户/批次/公告/统计标签页、筛选区和记录列表，适合重复审核与批量管理。")
+    doc.add_page_break(); add_heading(doc,"4.2 PC 辅导员工作台",2)
+    add_figure(doc, OUT/"screenshots"/"desktop-index.png", "图 6 辅导员 PC 工作台真实截图", 6.3)
+    add_para(doc,"PC 工作台保留与手机端一致的批次与公告语义，通过侧栏和多列卡片提升宽屏信息密度。")
+    doc.add_page_break(); add_heading(doc,"5 页面详细原型",1)
     details={
         "登录/注册":"居中身份面板；工号、密码和注册字段；登录成功按角色进入 /index 或 /admin；失败保留输入并提示原因。",
         "辅导员工作台":"顶部用户摘要与公告；展示当前批次、状态和期限；快捷入口指向档案、记录、AI、邮箱、地图。",
