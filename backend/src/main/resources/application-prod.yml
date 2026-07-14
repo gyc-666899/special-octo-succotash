@@ -1,0 +1,23 @@
+server:
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:500}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:50}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:2000}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:20000}
+
+spring:
+  datasource:
+    hikari:
+      minimum-idle: ${DB_POOL_MIN_IDLE:20}
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:80}
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+security:
+  rate-limit:
+    capacity: ${RATE_LIMIT_CAPACITY:240}
+    refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:80}

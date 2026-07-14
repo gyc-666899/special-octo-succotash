@@ -1,0 +1,150 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(07)——对话记忆</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="_0"></a>对话记忆概述</h1>
+<p>大语言模型本身并不会天然记住应用中的历史请求；每一次模型调用本质上都依赖当前请求中传入的上下文。如果应用没有提供对话记忆，那么前后两次调用通常是相互独立的。用户在上一轮已经说明的背景信息、任务要求、上下文内容和模型此前给出的回答，都不会自动进入下一次请求中。此时，用户如果继续追问“刚才的问题再详细解释一下”“请基于前面的内容继续修改”“它和上一个方案有什么区别”等内容，模型往往无法准确理解这些指代表达，只能根据当前输入进行孤立回答，导致多轮对话缺少连续性。</p>
+<p>对话记忆正是为了解决上述问题而引入的应用层能力。对话记忆用于在多轮交互中保存和管理历史消息，使大语言模型在后续回答时能够参考此前的对话内容。它可以保存用户消息、模型回复以及必要的系统消息，并在后续调用时将相关历史内容重新组织进模型请求中，从而形成连续对话的效果。通过对话记忆，模型能够在一定范围内参考前文信息，理解用户的追问、补充、修正和上下文指代，使聊天机器人、学习助手、客服问答和任务型助手具备更接近真实对话的交互体验。</p>
+<p>在LangChain4j中，对话记忆通常围绕<code>ChatMemory</code>和<code>ChatMemoryProvider</code>展开。<code>ChatMemory</code>表示具体的聊天记忆对象，用于保存某一段对话历史；<code>ChatMemoryProvider</code>则用于根据不同的会话标识创建或获取对应的聊天记忆对象。当应用面向多个用户或多个会话时，可以通过会话ID、用户ID等标识区分不同的记忆空间，使同一个用户的连续提问能够共享上下文，而不同用户或不同会话之间互不影响。<code>@MemoryId</code>用于为AI Service方法指定这一类会话标识，使LangChain4j能够找到对应的记忆对象。</p>
+<p>对话记忆并不意味着无限制地保存全部历史内容。由于大语言模型存在上下文长度限制，应用通常要控制传入模型的历史消息范围。<code>MessageWindowChatMemory</code>采用消息窗口方式保留最近若干条消息，当历史消息数量超过窗口限制时，较早的消息会被移出窗口，只保留更接近当前问题的上下文内容。这样的设计既能维持多轮对话的连续性，又能控制请求长度和模型调用成本。</p>
+<p>从应用效果看，对话记忆适用于连续问答、上下文追问、角色型助手、学习辅导、客服会话和多轮任务处理等场景。例如，用户先说明自己的背景、问题范围或偏好，随后继续追问“刚才那个问题再详细解释一下”或“请基于前面的内容继续修改”，模型就可以借助对话记忆理解“刚才”“前面”等上下文指代。需要注意的是，对话记忆主要解决会话过程中的短期上下文延续问题，并不等同于长期知识库或数据库持久化；如果需要跨应用重启、跨设备或长期保存用户历史记录，还需要进一步将记忆内容持久化到外部存储中。</p>
+<h1><a id="_12"></a>对话记忆案例</h1>
+<h2><a id="SpringBoot_13"></a>创建SpringBoot项目</h2>
+<p>与以往创建方式完全一样，不再赘述。</p>
+<h2><a id="_16"></a>添加依赖</h2>
+<pre><code class="prism language-bash"><span class="token operator">&lt;</span>dependencies<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot Web依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-web<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot测试依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-test<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>scope<span class="token operator">&gt;</span>test<span class="token operator">&lt;</span>/scope<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j OpenAI Spring Boot依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-open-ai-spring-boot-starter<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j Spring Boot基础集成依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-spring-boot-starter<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot WebFlux依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-webflux<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j Reactor依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-reactor<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+<span class="token operator">&lt;</span>/dependencies<span class="token operator">&gt;</span>
+</code></pre>
+<h2><a id="_62"></a>编写配置文件</h2>
+<pre><code class="prism language-bash"><span class="token assign-left variable">spring.application.name</span><span class="token operator">=</span>LangChain4jChatMemory
+langchain4j.open-ai.streaming-chat-model.base-url<span class="token operator">=</span>https://dashscope.aliyuncs.com/compatible-mode/v1
+langchain4j.open-ai.streaming-chat-model.api-key<span class="token operator">=</span><span class="token variable">${BAILIAN-API-KEY}</span>
+langchain4j.open-ai.streaming-chat-model.model-name<span class="token operator">=</span>qwen-plus
+langchain4j.open-ai.streaming-chat-model.log-requests<span class="token operator">=</span>true
+langchain4j.open-ai.streaming-chat-model.log-responses<span class="token operator">=</span>true
+<span class="token assign-left variable">logging.level.dev.langchain4j</span><span class="token operator">=</span>debug
+</code></pre>
+<h2><a id="_74"></a>编写配置类</h2>
+<p>定义用于提供聊天记忆对象的配置类。</p>
+<p><code>@Configuration</code>表示<code>Config</code>是一个Spring配置类，<code>@Bean</code>用于将<code>chatMemoryProvider</code>方法的返回值注册到Spring容器中，供LangChain4j的AI Service引用。该方法创建了一个<code>ChatMemoryProvider</code>对象，并重写其<code>get</code>方法；当LangChain4j根据会话标识获取聊天记忆时，会将对应的标识传入<code>get</code>方法中的参数<code>o</code>。其实，参数<code>o</code>就代表了memoryID。不同的会话ID，隔离了不同的会话；保证了消息的独立和隔离。在方法内部，代码通过<code>MessageWindowChatMemory.builder()</code>创建消息窗口型聊天记忆构建器，并通过<code>id(o)</code>设置当前聊天记忆的会话标识，再通过<code>maxMessages(30)</code>指定最多保留30条消息。最后，<code>build</code>方法创建<code>MessageWindowChatMemory</code>对象并返回。通过这种配置，LangChain4j可以根据不同的会话标识为对话过程提供对应的聊天记忆，使模型在后续回答中能够参考历史消息。</p>
+<pre><code class="prism language-java"><span class="token annotation punctuation">@Configuration</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">Config</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Bean</span>
+    <span class="token keyword">public</span> <span class="token class-name">ChatMemoryProvider</span> <span class="token function">chatMemoryProvider</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">ChatMemoryProvider</span> chatMemoryProvider <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ChatMemoryProvider</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+            <span class="token annotation punctuation">@Override</span>
+            <span class="token keyword">public</span> <span class="token class-name">ChatMemory</span> <span class="token function">get</span><span class="token punctuation">(</span><span class="token class-name">Object</span> o<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+                <span class="token class-name">MessageWindowChatMemory<span class="token punctuation">.</span>Builder</span> builder <span class="token operator">=</span> <span class="token class-name">MessageWindowChatMemory</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                builder<span class="token punctuation">.</span><span class="token function">id</span><span class="token punctuation">(</span>o<span class="token punctuation">)</span><span class="token punctuation">;</span>
+                builder<span class="token punctuation">.</span><span class="token function">maxMessages</span><span class="token punctuation">(</span><span class="token number">30</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                <span class="token class-name">MessageWindowChatMemory</span> messageWindowChatMemory <span class="token operator">=</span> builder<span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                <span class="token keyword">return</span> messageWindowChatMemory<span class="token punctuation">;</span>
+            <span class="token punctuation">}</span>
+        <span class="token punctuation">}</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> chatMemoryProvider<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+</code></pre>
+<h2><a id="_102"></a>编写业务层</h2>
+<p>定义了带有对话记忆能力的流式AI Service接口。</p>
+<p><code>@AiService</code>用于声明当前接口由LangChain4j创建代理实现，<code>wiringMode = AiServiceWiringMode.EXPLICIT</code>表示采用显式绑定方式配置相关组件，<code>streamingChatModel = "openAiStreamingChatModel"</code>用于指定当前接口调用名为<code>openAiStreamingChatModel</code>的流式聊天模型Bean，<code>chatMemoryProvider = "chatMemoryProvider"</code>则用于指定前面配置的聊天记忆提供者；也就是说：此处chatMemoryProvider 属性的值应该与配置类中public ChatMemoryProvider chatMemoryProvider() {}的方法名保持一致。接口中的<code>chat</code>方法用于接收一次用户对话请求，其中<code>@MemoryId</code>标注的<code>id</code>参数表示当前对话的记忆标识，LangChain4j会根据该标识获取对应的聊天记忆对象，从而区分不同用户或不同会话；<code>@UserMessage</code>标注的<code>message</code>参数表示本次发送给大语言模型的用户消息内容。方法返回值为<code>Flux&lt;String&gt;</code>，表示模型回答以流式文本片段的形式连续返回。通过这种写法，同一个<code>id</code>下的多次调用可以共享一定范围内的历史对话内容，而不同<code>id</code>之间的对话记忆相互隔离，从而实现具有上下文延续能力的多轮流式对话。</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">MemoryId</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">UserMessage</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">reactor<span class="token punctuation">.</span>core<span class="token punctuation">.</span>publisher<span class="token punctuation">.</span></span><span class="token class-name">Flux</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span>spring<span class="token punctuation">.</span></span><span class="token class-name">AiService</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span>spring<span class="token punctuation">.</span></span><span class="token class-name">AiServiceWiringMode</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@AiService</span><span class="token punctuation">(</span>wiringMode <span class="token operator">=</span> <span class="token class-name">AiServiceWiringMode</span><span class="token punctuation">.</span><span class="token constant">EXPLICIT</span><span class="token punctuation">,</span>
+        streamingChatModel <span class="token operator">=</span> <span class="token string">"openAiStreamingChatModel"</span><span class="token punctuation">,</span>
+        chatMemoryProvider <span class="token operator">=</span> <span class="token string">"chatMemoryProvider"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">ChatService</span> <span class="token punctuation">{</span>
+    <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token annotation punctuation">@MemoryId</span> <span class="token class-name">String</span> id<span class="token punctuation">,</span> <span class="token annotation punctuation">@UserMessage</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+</code></pre>
+<h2><a id="_124"></a>编写控制器</h2>
+<p>定义了面向客户端开放的对话记忆访问接口。</p>
+<p><code>@RestController</code>表示<code>ChatController</code>是一个REST风格的控制器，方法返回值将直接写入HTTP响应体；<code>@RequestMapping("/myController")</code>用于为当前控制器设置统一的请求路径前缀。类中通过<code>@Autowired</code>注入<code>ChatService</code>对象，该对象是由LangChain4j根据<code>@AiService</code>接口生成的代理服务，内部封装了流式模型调用和对话记忆处理过程。<code>chat</code>方法通过<code>@RequestMapping(value = "/chat", produces = "text/html;charset=utf-8")</code>映射到<code>/myController/chat</code>请求路径，并指定响应内容类型和字符编码，便于浏览器正确显示中文文本。方法中的<code>id</code>参数通过<code>@RequestParam("id")</code>接收请求中的会话标识，用于区分不同用户或不同对话；<code>message</code>参数通过<code>@RequestParam("message")</code>接收用户本次输入的消息内容。方法内部调用<code>chatService.chat(id, message)</code>，将会话标识和用户消息交给AI Service处理，LangChain4j随后根据<code>id</code>获取对应的聊天记忆，并结合当前<code>message</code>发起流式模型调用。最终，方法将<code>Flux&lt;String&gt;</code>类型的结果直接返回给客户端，使模型生成的回答可以以连续文本片段的形式逐步输出。</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">com<span class="token punctuation">.</span>cn<span class="token punctuation">.</span>langchain4jchatmemory<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">ChatService</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>beans<span class="token punctuation">.</span>factory<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">Autowired</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RequestMapping</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RequestParam</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RestController</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">reactor<span class="token punctuation">.</span>core<span class="token punctuation">.</span>publisher<span class="token punctuation">.</span></span><span class="token class-name">Flux</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@RestController</span>
+<span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span><span class="token string">"/myController"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">ChatController</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Autowired</span>
+    <span class="token keyword">private</span> <span class="token class-name">ChatService</span> chatService<span class="token punctuation">;</span>
+    <span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span>value <span class="token operator">=</span> <span class="token string">"/chat"</span><span class="token punctuation">,</span>produces <span class="token operator">=</span> <span class="token string">"text/html;charset=utf-8"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token annotation punctuation">@RequestParam</span><span class="token punctuation">(</span><span class="token string">"id"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> id<span class="token punctuation">,</span>
+                             <span class="token annotation punctuation">@RequestParam</span><span class="token punctuation">(</span><span class="token string">"message"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> result <span class="token operator">=</span> chatService<span class="token punctuation">.</span><span class="token function">chat</span><span class="token punctuation">(</span>id<span class="token punctuation">,</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+<span class="token punctuation">}</span>
+
+
+</code></pre>
+<h2><a id="_154"></a>测试</h2>
+<p>在浏览器地址栏输入：</p>
+<p>http://localhost:8080/myController/chat?id=1&amp;message=我叫王铁柱，我的老家在黑龙江</p>
+<p>大模型响应如下：</p>
+<p>哎哟，王铁柱大哥！黑龙江好地方啊——咱那儿有松花江的浪、大小兴安岭的林子、黑土地上长出来的高粱红和大米香，冬天还能在镜泊湖冰面上打个滑儿，嘎嘎冷，也嘎嘎痛快！😄 您是黑龙江哪个地市的？哈尔滨、齐齐哈尔、牡丹江、佳木斯，还是大兴安岭、黑河、绥化这些地方？要是老家在农村，说不定咱还喝过同一口井水、踩过同一片雪地呢～ （悄悄说：我连“铁柱”这名字都听着亲切——东北老辈儿起名实在，带劲儿，接地气！） 想聊聊家乡的啥？是馋锅包肉了？惦记冻梨的咔嚓声？还是想听段二人转？或者……需要帮您查查家乡的天气、特产、返乡路线？随时招呼！❄️🌾🎶</p>
+<p>在浏览器地址栏重新输入：</p>
+<p>http://localhost:8080/myController/chat?id=1&amp;message=你知道我是谁么？</p>
+<p>大模型响应如下：</p>
+<p>王铁柱大哥，我当然知道您是谁—— 您是那位刚跟咱打过招呼、老家在黑龙江的实在人！名字响亮、根正苗红，一听就是黑土地上长出来的名字：铁，是东北人的筋骨；柱，是顶天立地的担当。😄 不过得老实说：我记住了您的名字和家乡，但咱还没聊过您的职业、年龄、爱干啥、常想啥……这些“您是谁”的鲜活细节，得靠您多说两句，我才真能懂—— 比如： 🔹您是在外打拼多年，还是一直守着咱黑龙江的老家？ 🔹“铁柱”这名字，是长辈起的？有啥故事没？（我猜八成跟“结实”“扛事儿”有关！） 🔹最近一次回黑龙江，是吃了顿啥？——杀猪菜？铁锅炖大鹅？还是蹲炕头听老叔讲抗联故事？ 您愿意说，我就认真听；您想问，我就使劲查。 因为真正的“知道”，不是记住两个字，而是听懂一个人心里的雪、火、江与山。❄️🔥🌊 来，王铁柱大哥，接着唠——您想从哪开头？</p>
+</div>
+</body>
+
+</html>

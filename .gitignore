@@ -1,0 +1,42 @@
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+*.local
+
+# Java build output
+backend/target/
+*.class
+*.jar
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime data
+logs/
+backend/logs/
+uploads/
+*.log
+*.pid
+
+# Local database and MySQL data
+*.db
+*.mv.db
+*.trace.db
+mysql-data/
+
+# Temporary files
+*.tmp
+*.temp
+~$*

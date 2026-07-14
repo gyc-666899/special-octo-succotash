@@ -1,0 +1,141 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(03)——SpringBoot整合LangChain4j</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="Spring_Boot_0"></a>创建Spring Boot项目</h1>
+<p><img src="https://i-blog.csdnimg.cn/direct/4789efc6c0024406a0b076caa26b2300.png" alt="在这里插入图片描述"></p>
+<p><img src="https://i-blog.csdnimg.cn/direct/c02b3181e6e3463c8faf522543cc0b92.png" alt="在这里插入图片描述"><br>
+<img src="https://i-blog.csdnimg.cn/direct/5dc68aa764584ce2bf8b8b52c87dc9ce.png" alt="在这里插入图片描述"><br>
+<img src="https://i-blog.csdnimg.cn/direct/4e9a55706d6e402fa5379e142486d50f.png" alt="在这里插入图片描述"></p>
+<h1><a id="_7"></a>添加依赖</h1>
+<p>添加LangChain4j依赖，并刷新Maven；依赖如下：</p>
+<pre><code class="prism language-xml"><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>dependencies</span><span class="token punctuation">&gt;</span></span>
+    <span class="token comment">&lt;!-- Spring Boot Web依赖 --&gt;</span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>dependency</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>groupId</span><span class="token punctuation">&gt;</span></span>org.springframework.boot<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>groupId</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>artifactId</span><span class="token punctuation">&gt;</span></span>spring-boot-starter-web<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>artifactId</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>dependency</span><span class="token punctuation">&gt;</span></span>
+
+    <span class="token comment">&lt;!-- Spring Boot测试依赖 --&gt;</span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>dependency</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>groupId</span><span class="token punctuation">&gt;</span></span>org.springframework.boot<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>groupId</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>artifactId</span><span class="token punctuation">&gt;</span></span>spring-boot-starter-test<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>artifactId</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>scope</span><span class="token punctuation">&gt;</span></span>test<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>scope</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>dependency</span><span class="token punctuation">&gt;</span></span>
+
+    <span class="token comment">&lt;!-- LangChain4j OpenAI Spring Boot依赖 --&gt;</span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>dependency</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>groupId</span><span class="token punctuation">&gt;</span></span>dev.langchain4j<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>groupId</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>artifactId</span><span class="token punctuation">&gt;</span></span>langchain4j-open-ai-spring-boot-starter<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>artifactId</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>version</span><span class="token punctuation">&gt;</span></span>1.16.3-beta26<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>version</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>dependency</span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>dependencies</span><span class="token punctuation">&gt;</span></span>
+</code></pre>
+<p>关于langchain4j-open-ai-spring-boot-starter的更多依赖版本，请参见<a href="https://mvnrepository.com/artifact/dev.langchain4j/langchain4j-open-ai-spring-boot-starter">https://mvnrepository.com/artifact/dev.langchain4j/langchain4j-open-ai-spring-boot-starter</a></p>
+<h1><a id="_34"></a>编写配置文件</h1>
+<h2><a id="_35"></a>简约版</h2>
+<pre><code class="prism language-xml">spring.application.name=LangChain4jHelloWorld
+langchain4j.open-ai.chat-model.base-url=https://dashscope.aliyuncs.com/compatible-mode/v1
+langchain4j.open-ai.chat-model.api-key=${BAILIAN-API-KEY}
+langchain4j.open-ai.chat-model.model-name=qwen-plus
+langchain4j.open-ai.chat-model.log-requests=true
+langchain4j.open-ai.chat-model.log-responses=true
+logging.level.dev.langchain4j=debug
+</code></pre>
+<h2><a id="_46"></a>注释版</h2>
+<pre><code class="prism language-xml"># 应用名称。
+# 该配置用于指定当前 Spring Boot 应用的名称。
+# 在日志输出、服务注册、监控管理等场景中，该名称可用于标识当前应用。
+spring.application.name=LangChain4jHelloWorld
+
+# OpenAI 兼容接口的基础访问地址。
+# 此处使用的是阿里云百炼 DashScope 提供的 OpenAI 兼容模式接口地址。
+# LangChain4j 会基于该地址向对应的大模型服务发送请求。
+langchain4j.open-ai.chat-model.base-url=https://dashscope.aliyuncs.com/compatible-mode/v1
+
+# 大模型服务的 API Key。
+# 此处通过环境变量读取 API Key，避免将密钥直接写入配置文件。
+# 建议在操作系统或运行环境中配置名为 BAILIAN_API_KEY 的环境变量。
+langchain4j.open-ai.chat-model.api-key=${BAILIAN-API-KEY}
+
+# 使用的模型名称。
+# qwen-plus 是通义千问系列模型之一。
+# LangChain4j 在发送请求时，会将该模型名称传递给阿里云百炼的 OpenAI 兼容接口。
+langchain4j.open-ai.chat-model.model-name=qwen-plus
+
+# 是否记录请求日志。
+# 设置为 true 后，LangChain4j 会在日志中输出发送给大模型服务的请求信息。
+# 学习和调试阶段可以开启；生产环境中应谨慎开启，避免日志中包含敏感业务内容。
+langchain4j.open-ai.chat-model.log-requests=true
+
+# 是否记录响应日志。
+# 设置为 true 后，LangChain4j 会在日志中输出大模型返回的响应信息。
+# 学习和调试阶段可以开启；生产环境中应谨慎开启，避免模型输出中的敏感内容被写入日志。
+langchain4j.open-ai.chat-model.log-responses=true
+
+# 设置 LangChain4j 相关包的日志级别。
+# debug 表示输出更详细的调试日志，便于观察请求构造、模型调用和响应处理过程。
+# 学习阶段可以使用 debug；生产环境通常建议调整为 info 或 warn。
+logging.level.dev.langchain4j=debug
+</code></pre>
+<h1><a id="_85"></a>编写控制器</h1>
+<p>编写代码定义用于调用大语言模型的 Spring Boot 控制器。</p>
+<p><code>@RestController</code> 表明 <code>ChatController</code> 是一个 REST 风格的 Web 控制器。<code>@RequestMapping("/myController")</code> 用于为当前控制器设置统一的请求路径前缀。在类中通过 <code>@Autowired</code> 注入 <code>OpenAiChatModel</code> 对象，该对象由 LangChain4j 根据项目配置创建，用于向指定的大模型服务发送聊天请求。<code>chat</code> 方法通过 <code>@RequestMapping("/chat")</code> 映射到 <code>/myController/chat</code> 访问路径，方法参数 <code>message</code> 用于接收请求中的同名参数，例如访问 <code>http://localhost:8080/myController/chat?message=hello</code> 时，<code>message</code> 的值为 <code>hello</code>。方法内部调用 <code>model.chat(message)</code> 将用户输入发送给大模型，并将模型返回的文本结果作为接口响应返回给浏览器或客户端。</p>
+<h2><a id="_91"></a>代码</h2>
+<pre><code class="prism language-java"><span class="token keyword">package</span> <span class="token namespace">com<span class="token punctuation">.</span>cn<span class="token punctuation">.</span>langchain4jhelloworld<span class="token punctuation">.</span>controller</span><span class="token punctuation">;</span>
+
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>model<span class="token punctuation">.</span>openai<span class="token punctuation">.</span></span><span class="token class-name">OpenAiChatModel</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>beans<span class="token punctuation">.</span>factory<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">Autowired</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RequestMapping</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RestController</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@RestController</span>
+<span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span><span class="token string">"/myController"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">ChatController</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Autowired</span>
+    <span class="token keyword">private</span> <span class="token class-name">OpenAiChatModel</span> model<span class="token punctuation">;</span>
+
+    <span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span><span class="token string">"/chat"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">String</span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token class-name">String</span> message<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">String</span> result <span class="token operator">=</span> model<span class="token punctuation">.</span><span class="token function">chat</span><span class="token punctuation">(</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+</code></pre>
+<h2><a id="_115"></a>测试</h2>
+<p><a href="http://localhost:8080/myController/chat?message=hello">http://localhost:8080/myController/chat?message=hello</a></p>
+<p><img src="https://i-blog.csdnimg.cn/direct/6b546caa27974cdbbad6ba3fa1607545.png" alt="在这里插入图片描述"></p>
+<h2><a id="_120"></a>日志</h2>
+<p>与此同时，控制台打印出请求和响应的日志；内容如下：</p>
+<pre><code class="prism language-xml">2026-06-26T22:05:36.958+08:00  INFO 10004 --- [LangChain4jHelloWorld] [nio-8080-exec-8] d.l.http.client.log.LoggingHttpClient    : HTTP request:
+- method: POST
+- url: https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions
+- headers: [Authorization: Beare...8f], [User-Agent: langchain4j-openai], [Content-Type: application/json]
+- body: {
+  "model" : "qwen-plus",
+  "messages" : [ {
+    "role" : "user",
+    "content" : "hello"
+  } ],
+  "stream" : false
+}
+
+2026-06-26T22:05:37.620+08:00  INFO 10004 --- [LangChain4jHelloWorld] [nio-8080-exec-8] d.l.http.client.log.LoggingHttpClient    : HTTP response:
+- status code: 200
+- headers: [:status: 200], [content-length: 363], [content-type: application/json], [date: Fri, 26 Jun 2026 14:05:41 GMT], [req-arrive-time: 1782482741405], [req-cost-time: 509], [resp-start-time: 1782482741914], [server: istio-envoy], [vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers, Accept-Encoding], [x-dashscope-call-gateway: true], [x-dashscope-finished: true], [x-dashscope-timeout: 3600], [x-envoy-upstream-service-time: 504], [x-request-id: 2105b0de-e955-909a-80d2-2f153ac4d900]
+- body: {"model":"qwen-plus","id":"chatcmpl-2105b0de-e955-909a-80d2-2f153ac4d900","choices":[{"message":{"content":"Hello! 😊 How can I help you today?","role":"assistant"},"index":0,"finish_reason":"stop"}],"created":1782482741,"object":"chat.completion","usage":{"total_tokens":20,"completion_tokens":11,"prompt_tokens":9,"prompt_tokens_details":{"cached_tokens":0}}}
+
+
+</code></pre>
+</div>
+</body>
+
+</html>

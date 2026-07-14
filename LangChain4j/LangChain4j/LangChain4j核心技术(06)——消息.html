@@ -1,0 +1,75 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(06)——消息</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="_0"></a>消息概览</h1>
+<p>消息包括系统消息和用户消息。</p>
+<h2><a id="_3"></a>系统消息</h2>
+<p>系统消息用于描述大语言模型在一次对话或一次服务调用中应遵循的整体行为规则。它通常不直接表示用户提出的问题，而是用于设定模型的角色身份、回答风格、任务边界、输出格式和约束条件等内容。在LangChain4j的AI Service调用过程中，系统消息通常位于用户输入之前，用于为后续模型响应提供更稳定的上下文指引。例如，可以通过系统消息规定模型以专业助手、翻译人员、代码审查人员或教学讲解者的身份进行回答，也可以规定回答语言、语气、格式和禁止事项。系统消息的作用更接近对模型行为的全局设定，它影响模型如何理解和处理用户消息，但一般不承担具体业务问题本身的表达。</p>
+<p>LangChain4j使用注解@SystemMessage定义系统消息。</p>
+<h2><a id="_7"></a>用户消息</h2>
+<p>用户消息用于表示用户在一次对话或一次服务调用中实际提交给大语言模型的输入内容。它通常承载具体问题、指令、文本材料或业务参数，是模型生成回答时最直接的处理对象。在LangChain4j的AI Service调用过程中，用户消息可以由接口方法参数、提示词模板和运行时输入共同组成，用于表达用户希望模型完成的具体任务。例如，用户可以要求模型回答问题、翻译文本、概括内容、生成说明、分析代码或提取信息。与系统消息相比，用户消息更关注当前这一次调用中的具体需求；系统消息提供行为边界和响应规范，用户消息则提供模型本次需要处理的具体内容。</p>
+<p>LangChain4j使用注解@UserMessage定义用户消息。</p>
+<h1><a id="_13"></a>消息案例</h1>
+<p>接下来，在流式响应的案例的基础上介绍消息；只需要修改ChatService 和 ChatController即可。</p>
+<h2><a id="_16"></a>代码</h2>
+<p>在接口ChatService中定义方法talk并在该方法上使用系统消息和用户消息。</p>
+<p><code>@SystemMessage</code>和<code>@UserMessage</code>用于在AI Service方法上声明发送给大语言模型的不同类型消息。<code>@SystemMessage</code>表示系统消息，主要用于设定模型在本次调用中应遵循的整体行为规则。在该代码中，系统消息要求模型以“专业、严谨的编程助手”身份回答问题，并规定回答语言为中文，表达风格应清晰、准确、书面化。<code>@UserMessage</code>表示用户消息，主要用于描述本次调用中需要模型处理的具体内容。在该代码中，用户消息通过文本模板组织用户输入，其中<code>{{message}}</code>是模板变量，运行时会替换为方法参数<code>message</code>的实际值。二者配合使用后，系统消息为模型提供回答规范和角色约束，用户消息则向模型传递本次请求的具体问题，从而使模型既能按照预设风格作答，又能围绕用户输入生成对应结果。</p>
+<p>代码如下：</p>
+<pre><code class="prism language-java"><span class="token annotation punctuation">@AiService</span><span class="token punctuation">(</span>wiringMode <span class="token operator">=</span> <span class="token class-name">AiServiceWiringMode</span><span class="token punctuation">.</span><span class="token constant">EXPLICIT</span><span class="token punctuation">,</span>
+        streamingChatModel <span class="token operator">=</span> <span class="token string">"openAiStreamingChatModel"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">ChatService</span> <span class="token punctuation">{</span>
+    <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token class-name">String</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token annotation punctuation">@SystemMessage</span><span class="token punctuation">(</span><span class="token triple-quoted-string string">"""
+            你是一名专业、严谨的编程助手。
+            请使用中文回答问题，表达应清晰、准确、书面化。
+            """</span><span class="token punctuation">)</span>
+    <span class="token annotation punctuation">@UserMessage</span><span class="token punctuation">(</span><span class="token triple-quoted-string string">"""
+            请回答用户提出的问题。
+            用户问题：
+            {{message}}
+            """</span><span class="token punctuation">)</span>
+    <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">talk</span><span class="token punctuation">(</span><span class="token annotation punctuation">@V</span><span class="token punctuation">(</span><span class="token string">"message"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>在接口ChatController中定义方法talk并在该方法中调用Service层的talk方法；代码如下：</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">com<span class="token punctuation">.</span>cn<span class="token punctuation">.</span>langchain4jstream<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">ChatService</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>beans<span class="token punctuation">.</span>factory<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">Autowired</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RequestMapping</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RestController</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">reactor<span class="token punctuation">.</span>core<span class="token punctuation">.</span>publisher<span class="token punctuation">.</span></span><span class="token class-name">Flux</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@RestController</span>
+<span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span><span class="token string">"/myController"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">ChatController</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Autowired</span>
+    <span class="token keyword">private</span> <span class="token class-name">ChatService</span> chatService<span class="token punctuation">;</span>
+    <span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span>value <span class="token operator">=</span> <span class="token string">"/chat"</span><span class="token punctuation">,</span>produces <span class="token operator">=</span> <span class="token string">"text/html;charset=utf-8"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token class-name">String</span> message<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> result <span class="token operator">=</span> chatService<span class="token punctuation">.</span><span class="token function">chat</span><span class="token punctuation">(</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span>value <span class="token operator">=</span> <span class="token string">"/talk"</span><span class="token punctuation">,</span>produces <span class="token operator">=</span> <span class="token string">"text/html;charset=utf-8"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">talk</span><span class="token punctuation">(</span><span class="token class-name">String</span> message<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> result <span class="token operator">=</span> chatService<span class="token punctuation">.</span><span class="token function">talk</span><span class="token punctuation">(</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+
+</code></pre>
+<h2><a id="_72"></a>测试</h2>
+<p><a href="http://localhost:8080/myController/talk?message=%E8%AF%B7%E7%AE%80%E5%8D%95%E4%BB%8B%E7%BB%8DJava%E4%B8%AD%E7%9A%84Object%E7%B1%BB">http://localhost:8080/myController/talk?message=请简单介绍Java中的Object类</a></p>
+</div>
+</body>
+
+</html>

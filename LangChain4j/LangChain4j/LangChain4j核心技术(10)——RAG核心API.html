@@ -1,0 +1,277 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(10)——RAG核心API</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="RAG_0"></a>RAG工作原理回顾</h1>
+<p><img src="https://i-blog.csdnimg.cn/direct/0593ecbadfbb4e12b0718d6fc701176e.png" alt="在这里插入图片描述"></p>
+<p>该图展示了RAG知识库构建阶段的主要工作流程，也就是将原始文档加工成可检索向量数据的过程。该流程主要围绕“文档加载、文档解析、文本切分、向量化、向量存储”几个环节展开。</p>
+<p>流程首先从原始文档开始。原始文档可以是技术文档、业务说明、产品手册、FAQ、制度文件或其他文本资料。文档本身可能来自本地文件、classpath目录、网络资源或其他存储位置。<code>Document Loader</code>用于加载这些文档资源，<code>Document Parser</code>用于解析文档内容，将不同来源、不同格式的资料转换为LangChain4j可以处理的<code>Document</code>对象。完成这一步后，原始资料就从外部文件形态进入了RAG的数据处理流程。</p>
+<p>文档被加载和解析后，会进入文档分割阶段。<code>Document Splitter</code>用于将较长的<code>Document</code>拆分成多个<code>TextSegment</code>文本片段。文本切分是RAG知识库构建中的重要步骤，因为整篇文档通常过长，直接作为一个整体进行向量化和检索并不精确。通过切分，系统可以把文档拆成多个长度适中、语义相对完整的片段，使后续检索能够定位到更具体的知识内容。</p>
+<p>文本片段生成后，会进入向量化阶段。<code>EmbeddingModel</code>负责将每个<code>TextSegment</code>转换为对应的<code>Embedding</code>向量。向量可以理解为文本语义的数值化表示，它使计算机能够通过数学方式比较不同文本之间的语义相似度。经过向量化后，原本的自然语言文本就具备了参与向量检索的基础。</p>
+<p>随后，文本片段及其对应的向量会写入<code>EmbeddingStore</code>。<code>EmbeddingStore</code>表示向量存储操作对象，它负责管理文本片段与向量之间的对应关系，并将这些数据保存到底层向量数据库中。底层向量数据库可以是内存向量存储，也可以是Milvus、Chroma、Pinecone、Redis、pgvector等外部向量检索组件。后续用户提问时，系统正是基于这些已经存储好的向量数据进行相似度检索。<br>
+<img src="https://i-blog.csdnimg.cn/direct/f0f23f8d00f44f528dfb606a3b6c1b54.png" alt="在这里插入图片描述"></p>
+<p><code>EmbeddingStoreIngestor</code>是文档入库流程的组织者。它将文档加载后的<code>Document</code>、文档分割器<code>Document Splitter</code>、向量模型<code>EmbeddingModel</code>和向量存储<code>EmbeddingStore</code>串联起来，完成从原始文档到向量数据库的完整写入过程。通过该组件，开发者不必手动逐步处理每个文档片段，而是可以将文档交给入库器，由它完成切分、向量化和存储等连续操作。</p>
+<p>接下来，依次介绍该流程中的主要组件。</p>
+<h1><a id="_23"></a>文档加载器</h1>
+<p>文档加载器是RAG知识库构建流程中的入口组件，主要用于将外部文档资源读取到应用程序中。RAG应用要基于外部知识进行问答，首先要把磁盘、类路径或网络中的资料加载进程序，然后再交给后续的文档解析、文本切分、向量化和存储流程处理。文档加载器处理的是“文档从哪里来”的问题，它负责定位文档资源并完成读取，使原本存放在外部位置的文件或数据进入LangChain4j的文档处理流程。</p>
+<p>在LangChain4j中，常用的文档加载器包括</p>
+<ul>
+<li>1、<code>FileSystemDocumentLoader</code></li>
+<li>2、<code>ClassPathDocumentLoader</code></li>
+<li>3、<code>UrlDocumentLoader</code></li>
+</ul>
+<p><code>FileSystemDocumentLoader</code>用于从本地文件系统中加载文档，适合读取磁盘上指定路径中的文件或目录；<code>ClassPathDocumentLoader</code>用于从类路径中加载文档，常见场景是读取项目<code>resources</code>目录下随应用一起打包的知识库文件；<code>UrlDocumentLoader</code>用于根据URL地址加载网络中的文档资源，适合读取远程文件或网络可访问的资料。三者的主要区别在于文档来源不同，但作用目标一致，都是将外部资料读取为后续流程可以处理的文档对象。</p>
+<p>文档加载器本身并不承担知识检索和答案生成任务，也不负责判断文档内容与用户问题是否相关。它只负责RAG知识库构建的第一步。</p>
+<h1><a id="_36"></a>文档解析器</h1>
+<p>文档解析器是RAG知识库构建流程中位于文档加载之后的处理组件，主要用于将已经加载到程序中的文档内容解析为可处理的纯文本。文档加载器解决的是“文档从哪里来”的问题，文档解析器解决的是“文档内容如何读出来”的问题。不同类型的文件在存储格式上差异较大，例如纯文本文件可以直接读取文本内容，而PDF、Word、PPT、Excel等文件内部包含更复杂的结构。文档解析器的作用，就是从这些不同格式的文档中提取文本信息，使其能够进入后续的文本切分、向量化和向量存储流程。</p>
+<p>在LangChain4j中，常用的文档解析器包括</p>
+<ul>
+<li>1、<code>TextDocumentParser</code></li>
+<li>2、<code>ApachePdfBoxDocumentParser</code></li>
+<li>3、<code>ApachePoiDocumentParser</code></li>
+<li>4、<code>ApacheTikaDocumentParser</code></li>
+</ul>
+<p><code>TextDocumentParser</code>主要用于解析纯文本格式文件，适合处理<code>.txt</code>等内容结构较简单的资料；<code>ApachePdfBoxDocumentParser</code>主要用于解析PDF格式文件，适合从PDF文档中提取文本内容；<code>ApachePoiDocumentParser</code>主要用于解析Microsoft Office相关文件，例如Word、PowerPoint和Excel等格式；<code>ApacheTikaDocumentParser</code>则具有更强的通用性，可以识别并解析多种常见文档格式，因此在没有特殊解析要求时，通常可以作为较通用的选择。</p>
+<p>文档解析器本身不负责文档切分，也不负责向量生成和相似度检索。它只负责把不同格式的文档内容转换为后续流程处理的文本数据。</p>
+<p>在此，以<code>ApachePdfBoxDocumentParser</code>为例介绍PDF文档解析器的使用。</p>
+<p>第一步，添加PDF文档解析器依赖。</p>
+<pre><code class="prism language-xml"><span class="token comment">&lt;!-- LangChain4j PDF文档解析器依赖 --&gt;</span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>dependency</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>groupId</span><span class="token punctuation">&gt;</span></span>dev.langchain4j<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>groupId</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>artifactId</span><span class="token punctuation">&gt;</span></span>langchain4j-document-parser-apache-pdfbox<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>artifactId</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>version</span><span class="token punctuation">&gt;</span></span>1.16.3-beta26<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>version</span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>dependency</span><span class="token punctuation">&gt;</span></span>
+</code></pre>
+<p>第二步，创建<code>ApachePdfBoxDocumentParser</code>对象作为PDF文档解析器。</p>
+<pre><code class="prism language-java"><span class="token class-name">ApachePdfBoxDocumentParser</span> parser <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ApachePdfBoxDocumentParser</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>第三步，在加载文档的同时传入PDF文档解析器；参考代码如下：</p>
+<pre><code class="prism language-java"><span class="token comment">// 创建内存向量存储，并将PDF文档写入其中</span>
+<span class="token annotation punctuation">@Bean</span>
+<span class="token keyword">public</span> <span class="token class-name">InMemoryEmbeddingStore</span> <span class="token function">inMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// 从classpath下的document目录加载PDF文档</span>
+    <span class="token class-name">String</span> directory <span class="token operator">=</span> <span class="token string">"document"</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建PDF文档解析器</span>
+    <span class="token class-name">ApachePdfBoxDocumentParser</span> parser <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ApachePdfBoxDocumentParser</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 加载文档，并使用PDF解析器提取文档内容</span>
+    <span class="token class-name">List</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">Document</span><span class="token punctuation">&gt;</span></span> documentList <span class="token operator">=</span> <span class="token class-name">ClassPathDocumentLoader</span><span class="token punctuation">.</span><span class="token function">loadDocuments</span><span class="token punctuation">(</span>directory<span class="token punctuation">,</span> parser<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建基于内存的向量存储对象</span>
+    <span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建文档导入器，用于完成文档切分、向量化和入库</span>
+    <span class="token class-name">EmbeddingStoreIngestor</span> embeddingStoreIngestor <span class="token operator">=</span> <span class="token class-name">EmbeddingStoreIngestor</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 将加载到的文档导入向量存储</span>
+    embeddingStoreIngestor<span class="token punctuation">.</span><span class="token function">ingest</span><span class="token punctuation">(</span>documentList<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token keyword">return</span> inMemoryEmbeddingStore<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1><a id="_99"></a>文档分割器</h1>
+<p>文档分割器是RAG知识库构建流程中位于文档解析之后的处理组件，主要用于将较大的<code>Document</code>拆分成多个较小的<code>TextSegment</code>文本片段。文档解析器负责从不同格式的文件中提取文本内容，而文档分割器负责按照一定规则对这些文本内容进行切分。切分后的文本片段会作为后续向量化和语义检索的基本单位，再交给Embedding模型生成向量，并最终写入向量存储。</p>
+<p>在RAG应用中，文档分割是一个非常重要的环节。原始文档通常篇幅较长，可能包含多个主题、多个章节或多段业务说明。如果直接将整篇文档作为一个整体进行向量化，检索时容易返回过大范围的内容，导致相关信息不够集中；如果切分得过细，文本片段又可能缺少必要上下文，影响模型理解。因此，文档分割器的作用不是简单“截断文本”，而是在文本长度和语义完整性之间取得平衡，使每个文本片段既足够短，便于检索和放入提示词，又尽量保持完整含义。</p>
+<p>在LangChain4j中，常见的文档分割器包括</p>
+<ul>
+<li>1、<code>DocumentByParagraphSplitter</code></li>
+<li>2、<code>DocumentByLineSplitter</code></li>
+<li>3、<code>DocumentBySentenceSplitter</code></li>
+<li>4、<code>DocumentByWordSplitter</code></li>
+<li>5、<code>DocumentByCharacterSplitter</code></li>
+<li>6、<code>DocumentByRegexSplitter</code></li>
+</ul>
+<p><code>DocumentByParagraphSplitter</code>按照段落切分文本，适合结构较清晰的说明文档；<code>DocumentByLineSplitter</code>按照行切分文本，适合日志、配置说明或按行组织的资料；<code>DocumentBySentenceSplitter</code>按照句子切分文本，适合希望获得较细粒度语义片段的场景；<code>DocumentByWordSplitter</code>按照词切分文本，粒度更细；<code>DocumentByCharacterSplitter</code>按照固定数量的字符切分文本，适合在长度控制上更直接的场景；<code>DocumentByRegexSplitter</code>则根据正则表达式进行切分，适合处理具有固定格式或特殊分隔符的文本。</p>
+<p>除上述分割器外，<code>DocumentSplitters.recursive(...)</code>是RAG场景中常用的递归分割方式。递归分割器通常会按照从粗到细的策略处理文本，例如优先按段落切分；如果某个片段仍然超过设定长度，再继续按行、句子、词或更细粒度进行切分。相较于直接按照固定字符数切分，递归分割更有利于保留文本的自然结构，减少语义被生硬截断的情况，因此更适合大多数通用文档的知识库构建场景，也常作为默认的文档分割器。</p>
+<p>文档分割器本身不负责加载文档，也不负责解析文件格式、生成向量或执行检索。它只处理已经解析出来的文本内容，并将其拆分为后续流程可以使用的文本片段。文档分割完成后，Embedding模型会将这些<code>TextSegment</code>转换为<code>Embedding</code>向量，向量存储再保存文本片段与向量之间的对应关系。</p>
+<p>在此，以DocumentSplitters.recursive为例，介绍文档分割器的使用。</p>
+<pre><code class="prism language-java"><span class="token class-name">DocumentSplitter</span> documentSplitter <span class="token operator">=</span> <span class="token class-name">DocumentSplitters</span><span class="token punctuation">.</span><span class="token function">recursive</span><span class="token punctuation">(</span><span class="token number">500</span><span class="token punctuation">,</span> <span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p><code>DocumentSplitters.recursive(500, 100)</code>表示创建一个递归文档分割器。第一个参数 <code>500</code> 表示每个文本片段最多容纳 500 个字符，第二个参数 <code>100</code> 表示相邻文本片段之间最多保留 100 个字符的重叠内容。</p>
+<p>在原来的代码中，没有显式配置文档分割器<code>EmbeddingStoreIngestor</code> 。为了体现本节“文档分割器”的使用，应先创建 <code>DocumentSplitter</code> 对象，然后通过 <code>.documentSplitter(documentSplitter)</code> 将其设置到 <code>EmbeddingStoreIngestor</code> 中。修改后的代码如下：</p>
+<pre><code class="prism language-java"><span class="token annotation punctuation">@Bean</span>
+<span class="token keyword">public</span> <span class="token class-name">InMemoryEmbeddingStore</span> <span class="token function">inMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// 从classpath下的document目录加载文档</span>
+    <span class="token class-name">String</span> directory <span class="token operator">=</span> <span class="token string">"document"</span><span class="token punctuation">;</span>
+    <span class="token class-name">List</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">Document</span><span class="token punctuation">&gt;</span></span> documentList <span class="token operator">=</span> <span class="token class-name">ClassPathDocumentLoader</span><span class="token punctuation">.</span><span class="token function">loadDocuments</span><span class="token punctuation">(</span>directory<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建基于内存的向量存储对象</span>
+    <span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建递归文档分割器，限制片段长度并设置相邻片段的重叠字符数</span>
+    <span class="token class-name">DocumentSplitter</span> documentSplitter <span class="token operator">=</span> <span class="token class-name">DocumentSplitters</span><span class="token punctuation">.</span><span class="token function">recursive</span><span class="token punctuation">(</span><span class="token number">500</span><span class="token punctuation">,</span> <span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建文档导入器，并指定向量存储和文档分割器</span>
+    <span class="token class-name">EmbeddingStoreIngestor</span> embeddingStoreIngestor <span class="token operator">=</span> <span class="token class-name">EmbeddingStoreIngestor</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">documentSplitter</span><span class="token punctuation">(</span>documentSplitter<span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 将文档导入向量存储，导入过程中会完成文本切分、向量化和存储</span>
+    embeddingStoreIngestor<span class="token punctuation">.</span><span class="token function">ingest</span><span class="token punctuation">(</span>documentList<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token keyword">return</span> inMemoryEmbeddingStore<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>这段修改后的代码把“文档加载”和“文档分割”的职责区分得更清楚。<code>ClassPathDocumentLoader.loadDocuments(directory)</code>负责从 <code>classpath</code> 下的 <code>document</code> 目录加载文档；<code>DocumentSplitters.recursive(500, 100)</code>负责创建文档分割器；<code>EmbeddingStoreIngestor</code>负责组织入库流程，并在导入文档时调用指定的文档分割器完成文本切分。切分后的文本片段随后进入向量化和存储流程，最终写入 <code>InMemoryEmbeddingStore</code>。</p>
+<h1><a id="_157"></a>向量模型</h1>
+<p>在RAG中，向量模型EmbeddingModel负责“语义向量化”，主要用于把自然语言文本转换为 <code>Embedding</code> 向量。在知识入库阶段，文档被切分成多个 <code>TextSegment</code> 后，向量模型会将这些文本片段逐一转换为向量，并交给向量存储保存；在用户查询阶段，用户输入的问题也会被向量模型转换为查询向量，然后再与向量数据库中已有的文档向量进行相似度计算。</p>
+<p>LangChain4j 为向量模型提供了 <code>EmbeddingModel</code> 接口，用于统一不同向量模型的调用方式。无论底层使用的是 OpenAI、通义千问、Ollama、本地 ONNX 模型，还是其他嵌入模型，只要实现或适配了 <code>EmbeddingModel</code> 接口，就可以在 LangChain4j 的 RAG 流程中以相同的方式使用。</p>
+<p><code>EmbeddingModel</code> 中常用的方法包括：</p>
+<ul>
+<li>1、 <code>embed(String text)</code></li>
+<li>2、<code>embed(TextSegment textSegment)</code></li>
+<li>3、 <code>embedAll(List&lt;TextSegment&gt; texts)</code></li>
+</ul>
+<p><code>embed(String text)</code>用于将一段普通字符串转换为向量，适合处理用户查询或临时文本；<code>embed(TextSegment textSegment)</code>用于将一个文本片段转换为向量，适合处理已经经过文档分割器切分后的知识片段；<code>embedAll(List&lt;TextSegment&gt; texts)</code>用于批量向量化多个文本片段，常见于文档入库阶段。</p>
+<p>在 <code>EmbeddingModel</code> 的返回结果中，<code>Embedding</code> 表示生成后的向量数据。向量中的每个数值都可以看作文本语义表示中的一个维度，多个维度共同描述文本的语义特征。不同模型生成的向量维度可能不同，例如某些模型生成几百维向量，某些模型生成上千维向量。</p>
+<p>向量模型和聊天模型的职责不同。聊天模型面向自然语言生成，负责根据用户问题和上下文生成回答；向量模型面向语义表示，负责把文本转换为可计算的向量。向量模型本身不生成最终答案，也不判断业务问题应该如何回答，它只为后续的相似度检索提供数学表示。</p>
+<p>在完整的 RAG 流程中，<code>EmbeddingModel</code> 通常会被 <code>EmbeddingStoreIngestor</code> 和 <code>ContentRetriever</code> 间接使用。知识入库时，<code>EmbeddingStoreIngestor</code> 会组织文档切分、向量化和存储流程，其中向量化环节依赖 <code>EmbeddingModel</code>；用户提问时，内容检索器会将用户问题转换为查询向量，再到向量存储中查找相似文本片段。因此，向量模型虽然不直接参与最终回答生成，但它决定了知识片段和用户问题能否被准确映射到语义空间，对 RAG 的检索质量具有直接影响。</p>
+<p>我们再来看看之前的案例：</p>
+<pre><code class="prism language-java"><span class="token comment">// 创建内存向量存储，并将本地文档写入其中</span>
+ <span class="token annotation punctuation">@Bean</span>
+ <span class="token keyword">public</span> <span class="token class-name">InMemoryEmbeddingStore</span> <span class="token function">inMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+     <span class="token comment">// 从 classpath 下的 document 目录加载文档</span>
+     <span class="token class-name">String</span> directory <span class="token operator">=</span> <span class="token string">"document"</span><span class="token punctuation">;</span>
+     <span class="token class-name">List</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">Document</span><span class="token punctuation">&gt;</span></span> documentList <span class="token operator">=</span> <span class="token class-name">ClassPathDocumentLoader</span><span class="token punctuation">.</span><span class="token function">loadDocuments</span><span class="token punctuation">(</span>directory<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 创建基于内存的向量存储对象</span>
+     <span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 创建文档导入器，用于完成文档切分、向量化和入库</span>
+     <span class="token class-name">EmbeddingStoreIngestor</span> embeddingStoreIngestor <span class="token operator">=</span> <span class="token class-name">EmbeddingStoreIngestor</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+             <span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span>
+             <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 将加载到的文档导入向量存储</span>
+     embeddingStoreIngestor<span class="token punctuation">.</span><span class="token function">ingest</span><span class="token punctuation">(</span>documentList<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token keyword">return</span> inMemoryEmbeddingStore<span class="token punctuation">;</span>
+ <span class="token punctuation">}</span>
+
+ <span class="token comment">// 创建内容检索器，用于从向量存储中检索相关文本片段</span>
+ <span class="token annotation punctuation">@Bean</span>
+ <span class="token keyword">public</span> <span class="token class-name">ContentRetriever</span> <span class="token function">contentRetriever</span><span class="token punctuation">(</span><span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+     <span class="token comment">// 创建 EmbeddingStoreContentRetriever 构建器</span>
+     <span class="token class-name">EmbeddingStoreContentRetriever<span class="token punctuation">.</span>EmbeddingStoreContentRetrieverBuilder</span> embeddingStoreContentRetrieverBuilder <span class="token operator">=</span>
+             <span class="token class-name">EmbeddingStoreContentRetriever</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 指定检索器使用的向量存储</span>
+     embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 设置最低相似度分数，低于该分数的结果不会返回</span>
+     embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">minScore</span><span class="token punctuation">(</span><span class="token number">0.5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 设置最多返回 3 条相关文本片段</span>
+     embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">maxResults</span><span class="token punctuation">(</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 构建内容检索器对象</span>
+     <span class="token class-name">EmbeddingStoreContentRetriever</span> embeddingStoreContentRetriever <span class="token operator">=</span>
+             embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token keyword">return</span> embeddingStoreContentRetriever<span class="token punctuation">;</span>
+ <span class="token punctuation">}</span>
+</code></pre>
+<p>在上述代码中，文档入库阶段和检索阶段都会使用<code>EmbeddingModel</code>。</p>
+<p>文档入库时，<code>EmbeddingStoreIngestor</code>需要借助<code>EmbeddingModel</code>将切分后的文本片段转换为向量；用户查询时，<code>EmbeddingStoreContentRetriever</code>也需要借助<code>EmbeddingModel</code>将用户输入转换为查询向量。代码中没有显式创建和配置<code>EmbeddingModel</code>对象，由LangChain4j根据当前项目依赖和默认加载机制自动选择默认的向量模型。</p>
+<p>在理解RAG流程时，<code>Document Loader</code>、<code>Document Parser</code>和<code>Document Splitter</code>三个组件的职责相对直观：文档加载器负责定位并加载文档资源，文档解析器负责从文档中提取可处理的文本内容，文档分割器负责将文档内容拆分为多个文本片段。相比之下，<code>EmbeddingModel</code>、<code>EmbeddingStore</code>、<code>EmbeddingStoreIngestor</code>和<code>EmbeddingStoreContentRetriever</code>更容易混淆，因为它们都出现在向量化、入库和检索相关流程中。概括来说，<code>EmbeddingModel</code>负责生成向量，<code>EmbeddingStore</code>负责保存和检索向量，<code>EmbeddingStoreIngestor</code>面向文档入库阶段，<code>EmbeddingStoreContentRetriever</code>面向用户查询阶段。</p>
+<p><code>EmbeddingModel</code>负责文本向量化，它可以将文档切分后的<code>TextSegment</code>转换为<code>Embedding</code>向量，也可以将用户输入的问题转换为查询向量。</p>
+<p><code>EmbeddingStore</code>表示向量存储接口，用于保存文本片段及其对应的向量，并在检索时根据查询向量查找相似内容；例如，<code>InMemoryEmbeddingStore</code>是<code>EmbeddingStore</code>的基于内存的实现。</p>
+<p><code>EmbeddingStoreIngestor</code>负责组织文档入库流程，它接收已经加载和解析后的<code>Document</code>，在入库过程中调用文档分割器生成<code>TextSegment</code>，再调用<code>EmbeddingModel</code>生成向量，最后将文本片段和向量写入<code>EmbeddingStore</code>。</p>
+<p><code>EmbeddingStoreContentRetriever</code>负责组织用户查询阶段的检索流程，它接收用户问题后，会借助<code>EmbeddingModel</code>生成查询向量，再基于该查询向量从<code>EmbeddingStore</code>中检索相关文本片段，并将检索结果提供给后续的大语言模型调用流程。</p>
+<p>因此，这几个组件可以按照职责分为三类：<code>EmbeddingModel</code>承担“向量生成”职责，<code>EmbeddingStore</code>承担“向量保存与相似度检索”职责，<code>EmbeddingStoreIngestor</code>和<code>EmbeddingStoreContentRetriever</code>分别承担“入库流程组织”和“查询流程组织”职责。</p>
+<p>接下来，在以往的案例的基础上利用阿里的向量模型text-embedding-v3实现RAG。</p>
+<p>第一步：添加配置</p>
+<p>在原application.properties中新增如下配置：</p>
+<pre><code class="prism language-bash">langchain4j.open-ai.embedding-model.base-url<span class="token operator">=</span>https://dashscope.aliyuncs.com/compatible-mode/v1
+langchain4j.open-ai.embedding-model.api-key<span class="token operator">=</span><span class="token variable">${BAILIAN-API-KEY}</span>
+langchain4j.open-ai.embedding-model.model-name<span class="token operator">=</span>text-embedding-v3
+langchain4j.open-ai.embedding-model.log-requests<span class="token operator">=</span>true
+langchain4j.open-ai.embedding-model.log-responses<span class="token operator">=</span>true
+</code></pre>
+<p>第二步：注入向量模型<br>
+在配置类Config中，注入阿里向量模型text-embedding-v3；代码如下：</p>
+<pre><code class="prism language-java"><span class="token annotation punctuation">@Autowired</span>
+<span class="token keyword">private</span> <span class="token class-name">EmbeddingModel</span> embeddingModel<span class="token punctuation">;</span>
+</code></pre>
+<p>第三步：在入库阶段和解锁阶段配置向量模型。</p>
+<ul>
+<li>1、在inMemoryEmbeddingStore方法中添加一行代码：.embeddingModel(embeddingModel)</li>
+<li>2、在contentRetriever方法中添加一行代码：embeddingStoreContentRetrieverBuilder.embeddingModel(embeddingModel);</li>
+<li>3、其他代码无需改动</li>
+</ul>
+<p>代码如下：</p>
+<pre><code class="prism language-java"><span class="token annotation punctuation">@Autowired</span>
+<span class="token keyword">private</span> <span class="token class-name">EmbeddingModel</span> embeddingModel<span class="token punctuation">;</span>
+
+<span class="token comment">// 创建内存向量存储，并将本地文档写入其中</span>
+<span class="token annotation punctuation">@Bean</span>
+<span class="token keyword">public</span> <span class="token class-name">InMemoryEmbeddingStore</span> <span class="token function">inMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// 从 classpath 下的 document 目录加载文档</span>
+    <span class="token class-name">String</span> directory <span class="token operator">=</span> <span class="token string">"document"</span><span class="token punctuation">;</span>
+    <span class="token class-name">List</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">Document</span><span class="token punctuation">&gt;</span></span> documentList <span class="token operator">=</span> <span class="token class-name">ClassPathDocumentLoader</span><span class="token punctuation">.</span><span class="token function">loadDocuments</span><span class="token punctuation">(</span>directory<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建基于内存的向量存储对象</span>
+    <span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建文档导入器，用于完成文档切分、向量化和入库</span>
+    <span class="token class-name">EmbeddingStoreIngestor</span> embeddingStoreIngestor <span class="token operator">=</span> <span class="token class-name">EmbeddingStoreIngestor</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span>
+            <span class="token comment">// 配置向量模型</span>
+            <span class="token punctuation">.</span><span class="token function">embeddingModel</span><span class="token punctuation">(</span>embeddingModel<span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 将加载到的文档导入向量存储</span>
+    embeddingStoreIngestor<span class="token punctuation">.</span><span class="token function">ingest</span><span class="token punctuation">(</span>documentList<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token keyword">return</span> inMemoryEmbeddingStore<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// 创建内容检索器，用于从向量存储中检索相关文本片段</span>
+<span class="token annotation punctuation">@Bean</span>
+<span class="token keyword">public</span> <span class="token class-name">ContentRetriever</span> <span class="token function">contentRetriever</span><span class="token punctuation">(</span><span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// 创建 EmbeddingStoreContentRetriever 构建器</span>
+    <span class="token class-name">EmbeddingStoreContentRetriever<span class="token punctuation">.</span>EmbeddingStoreContentRetrieverBuilder</span> embeddingStoreContentRetrieverBuilder <span class="token operator">=</span>
+            <span class="token class-name">EmbeddingStoreContentRetriever</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 指定检索器使用的向量存储</span>
+    embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 指定检索器使用的向量模型</span>
+    embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">embeddingModel</span><span class="token punctuation">(</span>embeddingModel<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 设置最低相似度分数，低于该分数的结果不会返回</span>
+    embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">minScore</span><span class="token punctuation">(</span><span class="token number">0.5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 设置最多返回 3 条相关文本片段</span>
+    embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">maxResults</span><span class="token punctuation">(</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 构建内容检索器对象</span>
+    <span class="token class-name">EmbeddingStoreContentRetriever</span> embeddingStoreContentRetriever <span class="token operator">=</span>
+            embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token keyword">return</span> embeddingStoreContentRetriever<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>最后，在浏览器中再次测试<code>http://localhost:8080/myController/chat?id=1&amp;message=请介绍景点云鼓悬空寺</code>并观察控制台日志。</p>
+<h1><a id="_328"></a>向量数据库</h1>
+<p>向量数据库<code>EmbeddingStore</code>用于保存和检索文本向量。向量数据库并不负责把文本转换为向量，文本向量化由<code>EmbeddingModel</code>完成；<code>EmbeddingStore</code>接收已经生成好的<code>Embedding</code>，并将其与对应的原始内容一起保存起来。后续用户查询时，系统会先使用<code>EmbeddingModel</code>把用户问题转换为查询向量，再由<code>EmbeddingStore</code>基于该查询向量执行相似度检索，返回与用户问题语义最接近的内容。</p>
+<p><code>EmbeddingStore</code>主要包含两类操作：一类是添加向量，另一类是检索向量。</p>
+<p><code>add</code>方法用于向向量存储中写入向量数据。不同重载形式可以只保存<code>Embedding</code>，也可以同时保存<code>Embedding</code>与对应的原始内容。对于RAG知识库而言，更常见的做法是同时保存向量和文本片段，因为检索时只得到向量本身并没有实际阅读价值，后续还需要取回向量对应的<code>TextSegment</code>，并将这些文本片段提供给大语言模型作为回答依据。</p>
+<p><code>search</code>方法用于执行向量相似度检索。调用检索方法时，通常会传入<code>EmbeddingSearchRequest</code>对象，该对象中包含查询向量、最大返回数量、最低相似度分数以及元数据过滤条件等检索参数。<code>EmbeddingStore</code>根据这些条件在已有向量中查找相似内容，并返回<code>EmbeddingSearchResult</code>。因此，<code>EmbeddingStore</code>并不是根据普通文本直接查找内容，而是根据查询向量与已存向量之间的相似度查找相关结果。RAG文档中也将<code>EmbeddingSearchRequest</code>作为在<code>EmbeddingStore</code>中执行搜索的请求对象，并说明其中包含用于检索的<code>queryEmbedding</code>等条件。([GitHub][2])</p>
+<p>在具体实现上，<code>EmbeddingStore</code>只是统一抽象，实际存储可以有多种实现。<code>InMemoryEmbeddingStore</code>是基于内存的实现，适合学习、演示和小规模测试，应用重启后数据通常不会长期保留。生产环境中也可以使用Milvus、Pinecone、Chroma、Redis、Elasticsearch、pgvector等外部向量数据库或向量检索组件。无论底层实现不同，LangChain4j都通过<code>EmbeddingStore</code>提供较统一的添加和检索接口，使RAG流程可以在不同向量存储之间切换。</p>
+<p>需要特别区分的是，<code>EmbeddingModel</code>和<code>EmbeddingStore</code>的职责不同。<code>EmbeddingModel</code>负责“生成向量”，即把文档片段或用户问题转换为<code>Embedding</code>；<code>EmbeddingStore</code>负责“保存和检索向量”，即管理已经生成的向量及其对应内容，并在查询阶段执行相似度检索。前者解决文本如何变成向量的问题，后者解决向量如何保存以及如何查找相似内容的问题。</p>
+</div>
+</body>
+
+</html>

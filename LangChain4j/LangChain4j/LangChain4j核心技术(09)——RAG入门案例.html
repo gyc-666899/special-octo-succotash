@@ -1,0 +1,281 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(09)——RAG入门案例</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="SpringBoot_0"></a>创建SpringBoot项目</h1>
+<p>与以往创建方式完全一样，不再赘述。</p>
+<h1><a id="_3"></a>添加依赖</h1>
+<p>请添加RAG所需依赖 langchain4j-easy-rag；代码如下：</p>
+<pre><code class="prism language-bash"><span class="token operator">&lt;</span>dependencies<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot Web依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-web<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot测试依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-test<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>scope<span class="token operator">&gt;</span>test<span class="token operator">&lt;</span>/scope<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j OpenAI Spring Boot依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-open-ai-spring-boot-starter<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j Spring Boot基础集成依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-spring-boot-starter<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot WebFlux依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-webflux<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j Reactor依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-reactor<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j RAG依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-easy-rag<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+<span class="token operator">&lt;</span>/dependencies<span class="token operator">&gt;</span>
+</code></pre>
+<h1><a id="_57"></a>编写配置文件</h1>
+<pre><code class="prism language-bash"><span class="token assign-left variable">spring.application.name</span><span class="token operator">=</span>LangChain4jRAGBasic
+langchain4j.open-ai.streaming-chat-model.base-url<span class="token operator">=</span>https://dashscope.aliyuncs.com/compatible-mode/v1
+langchain4j.open-ai.streaming-chat-model.api-key<span class="token operator">=</span><span class="token variable">${BAILIAN-API-KEY}</span>
+langchain4j.open-ai.streaming-chat-model.model-name<span class="token operator">=</span>qwen-plus
+langchain4j.open-ai.streaming-chat-model.log-requests<span class="token operator">=</span>true
+langchain4j.open-ai.streaming-chat-model.log-responses<span class="token operator">=</span>true
+<span class="token assign-left variable">logging.level.dev.langchain4j</span><span class="token operator">=</span>debug
+</code></pre>
+<h1><a id="_69"></a>准备测试数据</h1>
+<p>在resources中创建文件夹document，并在document下创建文件《著名旅游景点.md》；文件内容如下：</p>
+<pre><code class="prism language-bash"><span class="token number">1</span>. 云鼓悬空寺
+在滇西北横断山脉深处，有一座建于百米绝壁凹槽内的云鼓悬空寺。整座寺庙由三十六根巨木斜撑，远望如一面悬于半空的斑驳战鼓。每当谷底雾气翻涌升腾，山风穿过殿堂檐角的铜铃，会发出低沉而悠长的“咚”声，仿佛云端有人在缓缓击鼓，当地人说那是山神在诵经。
+
+<span class="token number">2</span>. 星屑蓝眼泪湾
+闽东的星屑蓝眼泪湾并非普通的荧光海——这里的海水在受到扰动时，会飞溅出细碎如金粉的蓝色光点，离开水面后仍能在空气中漂浮数秒，仿佛星尘落入人间。每年暮春，这片弧形的黑沙滩上，蓝光与星空交相辉映，人走在浅浪里，仿佛踏着一条正在溶解的银河。
+
+<span class="token number">3</span>. 墨石天书峡谷
+陇南山地间隐匿着一条墨石天书峡谷，两侧岩壁通体漆黑如砚台，质地温润冰凉。真正奇特的是，每逢雨后，黑色岩面上会浮现出银白色的纹路，走势如狂草书法，清晰可辨却无人能读。地质学家解释是矿物析出，当地老者则坚称，那是古代隐士以露水写下的无字天书，唯有雨后显形。
+
+<span class="token number">4</span>. 飞鲸苔原
+内蒙古东部有一片地势起伏如凝固巨浪的苔原，名为飞鲸苔原。这里的奇特之处在于，每年夏至前后，地底会持续发出低频的、类似鲸歌的悠长鸣响，声源在地面之下游走不定。科学探测认为与深层地热活动有关，但牧民们相信，远古时期这里曾是一片内海，巨鲸骸骨沉入地下，至今仍在地层深处歌唱。
+
+<span class="token number">5</span>. 倒流温泉
+黔西南布依族村寨深处，有一汪被称为“逆汤”的倒流温泉。泉水并非向上涌出，而是沿着山体裂缝缓慢地自下而上“攀爬”，在晨光中形成一道道逆流而上的银丝，最终聚于半山腰一片天然的白色钙化池中。泉水恒温，富含矿物质，沐浴其中时，水面会浮现环状涟漪，仿佛有一股温和的力量在从脚底向上推送。
+
+<span class="token number">6</span>. 蜃楼盐泽
+在柴达木盆地的腹地，存在一片蜃楼盐泽。这里地面是无穷无尽的镜面盐壳，极度平坦，空气异常通透。特殊之处在于，每天清晨和黄昏，在完全没有温差剧变的情况下，盐泽上也会稳定地升起一座巨大而清晰的蜃楼，永远呈现同一座古城的模样：角楼、马面、旌旗历历在目。有人对照古籍，认为那正是史书中只记载了名字、却从未找到遗址的“白兰古城”。
+
+<span class="token number">7</span>. 回音苔原迷宫
+大兴安岭北端有一片面积约三平方公里的苔藓丘陵，被称为回音苔原迷宫。这里的厚实苔藓和密布的偃松构成了天然的声学迷宫，任何声音都会被延迟、变调后从意想不到的方向传回。你喊一句话，可能三秒后从背后传来耳语般的回响，甚至能听到数小时前自己脚步声的重复。萨满视其为与万物沟通的灵境，严禁在其中口出恶言。
+
+<span class="token number">8</span>. 千灯洞窟
+川东的千灯洞窟是一个被竹林包围的巨型石灰岩溶洞，洞内并无照明，却常年明亮如晨光初透。奥秘在于洞壁密布着数十万枚细小的半透明石英晶簇，它们将洞外透过岩缝渗入的微光反复折射，使整个洞穴从内部生出一片温润柔和的漫射光。更神奇的是，若有人轻声哼唱，晶簇会随之轻微共振，光晕也会明暗脉动，仿佛洞窟在呼吸。
+
+<span class="token number">9</span>. 石生花坡
+甘孜州一处海拔四千米的无名山坡上，每年六月会开出一种极为特殊的石生花。这种花朵并非从泥土中长出，而是直接绽放在表面光滑的卵石上——花茎纤细如发丝，穿透石皮，开出一朵朵指甲盖大小的绯红色五瓣花，无叶无根。花期仅十天，花开时整片石坡如同溅满了红色颜料，花期过后卵石表面恢复光滑，不留任何痕迹。
+
+<span class="token number">10</span>. 落月天坑
+桂林山水间藏着一处被本地人称为“月井”的巨大天坑。天坑呈完美的圆形，直径约两百米，四周绝壁垂下无数藤蔓。最独特之处在于，无论白天还是黑夜，坑底始终笼罩着一层柔和的银色光晕。满月之夜，月光垂直照入，光晕便会缓缓上升，与月光融为一体，从坑口望去，仿佛地心深处藏着一颗正在升起的月亮。
+</code></pre>
+<h1><a id="_104"></a>编写配置类</h1>
+<p>在配置类中主要完成向量存储对象的创建和内容检索器的创建。</p>
+<h2><a id="_106"></a>创建向量存储对象</h2>
+<p>创建一个基于内存的向量存储对象，并在应用启动时将本地文档导入其中。<code>@Bean</code>表示该方法的返回值会被注册到Spring容器中，供后续RAG检索流程使用。方法开始处先定义文档所在目录<code>document</code>，随后通过<code>ClassPathDocumentLoader.loadDocuments(directory)</code>从classpath下的<code>document</code>目录加载文档内容，并将加载结果保存到<code>documentList</code>集合中。</p>
+<p>文档加载完成后，代码创建<code>InMemoryEmbeddingStore</code>对象，用于在内存中保存文本片段及其对应的向量数据。随后，通过<code>EmbeddingStoreIngestor.builder()</code>创建文档导入器，并通过<code>embeddingStore(inMemoryEmbeddingStore)</code>指定导入后的数据写入该内存向量存储。<code>EmbeddingStoreIngestor</code>在导入过程中会完成文档切分、文本向量化和向量存储等操作，使原始文档转换为可用于语义检索的数据。最后，<code>embeddingStoreIngestor.ingest(documentList)</code>将前面加载的文档导入向量存储，方法返回<code>inMemoryEmbeddingStore</code>，使该向量存储对象可以在后续的内容检索器或AI Service中继续使用。</p>
+<pre><code class="prism language-java"><span class="token comment">// 创建内存向量存储，并将本地文档写入其中</span>
+<span class="token annotation punctuation">@Bean</span>
+<span class="token keyword">public</span> <span class="token class-name">InMemoryEmbeddingStore</span> <span class="token function">inMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// 从 classpath 下的 document 目录加载文档</span>
+    <span class="token class-name">String</span> directory <span class="token operator">=</span> <span class="token string">"document"</span><span class="token punctuation">;</span>
+    <span class="token class-name">List</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">Document</span><span class="token punctuation">&gt;</span></span> documentList <span class="token operator">=</span> <span class="token class-name">ClassPathDocumentLoader</span><span class="token punctuation">.</span><span class="token function">loadDocuments</span><span class="token punctuation">(</span>directory<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建基于内存的向量存储对象</span>
+    <span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 创建文档导入器，用于完成文档切分、向量化和入库</span>
+    <span class="token class-name">EmbeddingStoreIngestor</span> embeddingStoreIngestor <span class="token operator">=</span> <span class="token class-name">EmbeddingStoreIngestor</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span>
+            <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// 将加载到的文档导入向量存储</span>
+    embeddingStoreIngestor<span class="token punctuation">.</span><span class="token function">ingest</span><span class="token punctuation">(</span>documentList<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token keyword">return</span> inMemoryEmbeddingStore<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2><a id="_133"></a>创建内容检索器</h2>
+<p>创建一个内容检索器，使应用能够从前面构建的内存向量存储中查找与用户问题相关的文本片段。<code>@Bean</code>表示该方法返回的<code>ContentRetriever</code>对象会被注册到Spring容器中，供后续RAG流程或AI Service使用。方法参数<code>InMemoryEmbeddingStore inMemoryEmbeddingStore</code>表示注入前面已经创建好的内存向量存储对象，该对象中保存了文档切分后的文本片段及其对应的向量数据。换言之，<code>contentRetriever</code>并不重新加载文档，也不重新构建知识库，而是在已有向量存储的基础上提供检索能力。</p>
+<p>在方法内部，代码首先通过<code>EmbeddingStoreContentRetriever.builder()</code>创建内容检索器构建器，然后通过<code>embeddingStore(inMemoryEmbeddingStore)</code>指定检索器使用的向量存储。<code>minScore(0.5)</code>用于设置最低相似度分数，只有相似度达到该阈值的文本片段才会被返回，从而减少无关内容进入模型上下文；<code>maxResults(3)</code>用于限制最多返回3条相关文本片段，避免一次检索返回过多内容而影响提示词长度和回答质量。最后，<code>build</code>方法根据前面的配置创建<code>EmbeddingStoreContentRetriever</code>对象并返回。通过该配置，后续用户提出问题时，LangChain4j可以先从向量存储中检索出与问题语义最接近的若干文本片段，再将这些片段作为外部知识提供给大语言模型生成回答。</p>
+<pre><code class="prism language-java"> <span class="token comment">// 创建内容检索器，用于从向量存储中检索相关文本片段</span>
+ <span class="token annotation punctuation">@Bean</span>
+ <span class="token keyword">public</span> <span class="token class-name">ContentRetriever</span> <span class="token function">contentRetriever</span><span class="token punctuation">(</span><span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+     <span class="token comment">// 创建 EmbeddingStoreContentRetriever 构建器</span>
+     <span class="token class-name">EmbeddingStoreContentRetriever<span class="token punctuation">.</span>EmbeddingStoreContentRetrieverBuilder</span> embeddingStoreContentRetrieverBuilder <span class="token operator">=</span>
+             <span class="token class-name">EmbeddingStoreContentRetriever</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 指定检索器使用的向量存储</span>
+     embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 设置最低相似度分数，低于该分数的结果不会返回</span>
+     embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">minScore</span><span class="token punctuation">(</span><span class="token number">0.5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 设置最多返回 3 条相关文本片段</span>
+     embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">maxResults</span><span class="token punctuation">(</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token comment">// 构建内容检索器对象</span>
+     <span class="token class-name">EmbeddingStoreContentRetriever</span> embeddingStoreContentRetriever <span class="token operator">=</span>
+             embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+     <span class="token keyword">return</span> embeddingStoreContentRetriever<span class="token punctuation">;</span>
+ <span class="token punctuation">}</span>
+</code></pre>
+<h2><a id="_162"></a>配置类源码</h2>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>data<span class="token punctuation">.</span>document<span class="token punctuation">.</span></span><span class="token class-name">Document</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>data<span class="token punctuation">.</span>document<span class="token punctuation">.</span>loader<span class="token punctuation">.</span></span><span class="token class-name">ClassPathDocumentLoader</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>memory<span class="token punctuation">.</span></span><span class="token class-name">ChatMemory</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>memory<span class="token punctuation">.</span>chat<span class="token punctuation">.</span></span><span class="token class-name">ChatMemoryProvider</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>memory<span class="token punctuation">.</span>chat<span class="token punctuation">.</span></span><span class="token class-name">MessageWindowChatMemory</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>rag<span class="token punctuation">.</span>content<span class="token punctuation">.</span>retriever<span class="token punctuation">.</span></span><span class="token class-name">ContentRetriever</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>rag<span class="token punctuation">.</span>content<span class="token punctuation">.</span>retriever<span class="token punctuation">.</span></span><span class="token class-name">EmbeddingStoreContentRetriever</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>store<span class="token punctuation">.</span>embedding<span class="token punctuation">.</span></span><span class="token class-name">EmbeddingStore</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>store<span class="token punctuation">.</span>embedding<span class="token punctuation">.</span></span><span class="token class-name">EmbeddingStoreIngestor</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>store<span class="token punctuation">.</span>embedding<span class="token punctuation">.</span>inmemory<span class="token punctuation">.</span></span><span class="token class-name">InMemoryEmbeddingStore</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>context<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">Bean</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>context<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">Configuration</span></span><span class="token punctuation">;</span>
+
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">java<span class="token punctuation">.</span>util<span class="token punctuation">.</span></span><span class="token class-name">List</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@Configuration</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">Config</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Bean</span>
+    <span class="token keyword">public</span> <span class="token class-name">ChatMemoryProvider</span> <span class="token function">chatMemoryProvider</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">ChatMemoryProvider</span> chatMemoryProvider <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ChatMemoryProvider</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+            <span class="token annotation punctuation">@Override</span>
+            <span class="token keyword">public</span> <span class="token class-name">ChatMemory</span> <span class="token function">get</span><span class="token punctuation">(</span><span class="token class-name">Object</span> o<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+                <span class="token class-name">MessageWindowChatMemory<span class="token punctuation">.</span>Builder</span> builder <span class="token operator">=</span> <span class="token class-name">MessageWindowChatMemory</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                builder<span class="token punctuation">.</span><span class="token function">id</span><span class="token punctuation">(</span>o<span class="token punctuation">)</span><span class="token punctuation">;</span>
+                builder<span class="token punctuation">.</span><span class="token function">maxMessages</span><span class="token punctuation">(</span><span class="token number">30</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                <span class="token class-name">MessageWindowChatMemory</span> messageWindowChatMemory <span class="token operator">=</span> builder<span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                <span class="token keyword">return</span> messageWindowChatMemory<span class="token punctuation">;</span>
+            <span class="token punctuation">}</span>
+        <span class="token punctuation">}</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> chatMemoryProvider<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token comment">// 创建内存向量存储，并将本地文档写入其中</span>
+    <span class="token annotation punctuation">@Bean</span>
+    <span class="token keyword">public</span> <span class="token class-name">InMemoryEmbeddingStore</span> <span class="token function">inMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token comment">// 从 classpath 下的 document 目录加载文档</span>
+        <span class="token class-name">String</span> directory <span class="token operator">=</span> <span class="token string">"document"</span><span class="token punctuation">;</span>
+        <span class="token class-name">List</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">Document</span><span class="token punctuation">&gt;</span></span> documentList <span class="token operator">=</span> <span class="token class-name">ClassPathDocumentLoader</span><span class="token punctuation">.</span><span class="token function">loadDocuments</span><span class="token punctuation">(</span>directory<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 创建基于内存的向量存储对象</span>
+        <span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InMemoryEmbeddingStore</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 创建文档导入器，用于完成文档切分、向量化和入库</span>
+        <span class="token class-name">EmbeddingStoreIngestor</span> embeddingStoreIngestor <span class="token operator">=</span> <span class="token class-name">EmbeddingStoreIngestor</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+                <span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span>
+                <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 将加载到的文档导入向量存储</span>
+        embeddingStoreIngestor<span class="token punctuation">.</span><span class="token function">ingest</span><span class="token punctuation">(</span>documentList<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token keyword">return</span> inMemoryEmbeddingStore<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token comment">// 创建内容检索器，用于从向量存储中检索相关文本片段</span>
+    <span class="token annotation punctuation">@Bean</span>
+    <span class="token keyword">public</span> <span class="token class-name">ContentRetriever</span> <span class="token function">contentRetriever</span><span class="token punctuation">(</span><span class="token class-name">InMemoryEmbeddingStore</span> inMemoryEmbeddingStore<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token comment">// 创建 EmbeddingStoreContentRetriever 构建器</span>
+        <span class="token class-name">EmbeddingStoreContentRetriever<span class="token punctuation">.</span>EmbeddingStoreContentRetrieverBuilder</span> embeddingStoreContentRetrieverBuilder <span class="token operator">=</span>
+                <span class="token class-name">EmbeddingStoreContentRetriever</span><span class="token punctuation">.</span><span class="token function">builder</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 指定检索器使用的向量存储</span>
+        embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">embeddingStore</span><span class="token punctuation">(</span>inMemoryEmbeddingStore<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 设置最低相似度分数，低于该分数的结果不会返回</span>
+        embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">minScore</span><span class="token punctuation">(</span><span class="token number">0.5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 设置最多返回 3 条相关文本片段</span>
+        embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">maxResults</span><span class="token punctuation">(</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token comment">// 构建内容检索器对象</span>
+        <span class="token class-name">EmbeddingStoreContentRetriever</span> embeddingStoreContentRetriever <span class="token operator">=</span>
+                embeddingStoreContentRetrieverBuilder<span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+        <span class="token keyword">return</span> embeddingStoreContentRetriever<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+<span class="token punctuation">}</span>
+
+</code></pre>
+<h1><a id="_244"></a>编写业务层</h1>
+<p>定义一个同时具备流式输出、对话记忆和RAG检索增强能力的AI Service接口。</p>
+<p><code>@AiService</code>用于声明当前接口由LangChain4j创建代理实现，<code>wiringMode = AiServiceWiringMode.EXPLICIT</code>表示采用显式绑定方式配置相关组件。<code>streamingChatModel = "openAiStreamingChatModel"</code>用于指定流式聊天模型，使模型回答能够以<code>Flux&lt;String&gt;</code>形式连续返回；<code>chatMemoryProvider = "chatMemoryProvider"</code>用于指定聊天记忆提供者，使同一会话标识下的多轮对话可以共享上下文；<code>contentRetriever = "contentRetriever"</code>用于指定内容检索器，使模型在回答前可以从向量存储中检索与用户问题相关的文本片段，并将这些片段作为外部知识补充到模型上下文中。需要注意的是，此处contentRetriever属性的值应与配置类中public ContentRetriever contentRetriever( ){ }方法的方法名保持一致。<code>chat</code>方法中的<code>@MemoryId</code>参数<code>id</code>用于区分不同用户或不同会话，<code>@UserMessage</code>参数<code>message</code>表示本次发送给大语言模型的用户消息。通过这种配置，用户发起请求后，LangChain4j会根据<code>id</code>获取对应的聊天记忆，根据<code>message</code>检索知识库中的相关内容，再结合历史对话、用户问题和检索结果调用流式模型生成回答，从而实现带有上下文延续能力和知识库增强能力的RAG对话接口。</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">MemoryId</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">UserMessage</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span>spring<span class="token punctuation">.</span></span><span class="token class-name">AiService</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span>spring<span class="token punctuation">.</span></span><span class="token class-name">AiServiceWiringMode</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">reactor<span class="token punctuation">.</span>core<span class="token punctuation">.</span>publisher<span class="token punctuation">.</span></span><span class="token class-name">Flux</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@AiService</span><span class="token punctuation">(</span>wiringMode <span class="token operator">=</span> <span class="token class-name">AiServiceWiringMode</span><span class="token punctuation">.</span><span class="token constant">EXPLICIT</span><span class="token punctuation">,</span>
+        streamingChatModel <span class="token operator">=</span> <span class="token string">"openAiStreamingChatModel"</span><span class="token punctuation">,</span>
+        chatMemoryProvider <span class="token operator">=</span> <span class="token string">"chatMemoryProvider"</span><span class="token punctuation">,</span>
+        contentRetriever <span class="token operator">=</span> <span class="token string">"contentRetriever"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">ChatService</span> <span class="token punctuation">{</span>
+    <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token annotation punctuation">@MemoryId</span> <span class="token class-name">String</span> id<span class="token punctuation">,</span> <span class="token annotation punctuation">@UserMessage</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1><a id="_265"></a>编写控制器</h1>
+<p>定义了一个面向客户端开放的RAG对话接口。</p>
+<p><code>@RestController</code>表示<code>ChatController</code>是一个REST风格的控制器，方法返回值会直接写入HTTP响应体；<code>@RequestMapping("/myController")</code>用于为当前控制器设置统一的访问路径前缀。类中通过<code>@Autowired</code>注入<code>ChatService</code>对象，该对象是由LangChain4j根据AI Service接口生成的代理服务，内部整合了流式模型调用、对话记忆和知识库检索能力。<code>chat</code>方法通过<code>@RequestMapping(value = "/chat", produces = "text/html;charset=utf-8")</code>映射到<code>/myController/chat</code>请求路径，并指定响应内容类型和字符编码，便于浏览器或客户端正确接收中文流式文本。方法中的<code>id</code>参数通过<code>@RequestParam("id")</code>接收请求中的会话标识，用于区分不同用户或不同对话记忆；<code>message</code>参数通过<code>@RequestParam("message")</code>接收用户本次输入的问题。方法内部调用<code>chatService.chat(id, message)</code>，将会话标识和用户问题交给AI Service处理，LangChain4j随后会基于<code>id</code>获取对应的聊天记忆，并根据<code>message</code>从知识库中检索相关文本片段，再结合检索结果调用大语言模型生成回答。由于方法返回值为<code>Flux&lt;String&gt;</code>，模型生成的内容可以以连续文本片段的形式逐步返回给客户端，从而形成带有知识库增强和上下文记忆能力的流式问答效果。</p>
+<pre><code class="prism language-java">
+<span class="token annotation punctuation">@RestController</span>
+<span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span><span class="token string">"/myController"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">ChatController</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Autowired</span>
+    <span class="token keyword">private</span> <span class="token class-name">ChatService</span> chatService<span class="token punctuation">;</span>
+    <span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span>value <span class="token operator">=</span> <span class="token string">"/chat"</span><span class="token punctuation">,</span>produces <span class="token operator">=</span> <span class="token string">"text/html;charset=utf-8"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token annotation punctuation">@RequestParam</span><span class="token punctuation">(</span><span class="token string">"id"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> id<span class="token punctuation">,</span>
+                             <span class="token annotation punctuation">@RequestParam</span><span class="token punctuation">(</span><span class="token string">"message"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> result <span class="token operator">=</span> chatService<span class="token punctuation">.</span><span class="token function">chat</span><span class="token punctuation">(</span>id<span class="token punctuation">,</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+<span class="token punctuation">}</span>
+</code></pre>
+<h1><a id="_287"></a>测试</h1>
+<p>浏览器地址栏输入：</p>
+<p>http://localhost:8080/myController/chat?id=1&amp;message=请介绍景点云鼓悬空寺</p>
+<p>大模型响应如下：</p>
+<p>云鼓悬空寺是位于滇西北横断山脉深处的一处奇绝人文景观。它并非建于平地或山巅，而是巧妙嵌入百米高的绝壁天然凹槽之中，整座寺庙以三十六根粗壮巨木呈斜撑之势托举于半空，结构险峻而精妙。远观之下，赭红斑驳的殿宇与崖壁浑然一体，形如一面悬于云海之上的古老战鼓，故得名“云鼓”。 其最富灵性的体验在于声音——每当谷底雾气翻涌升腾，山风穿行于殿堂檐角悬挂的古铜铃间，便会激发出低沉、悠长、富有节奏的“咚”声，仿佛自云端传来，绵延不绝。当地人虔诚相传：那是山神在诵经，亦是天地与古寺共鸣的呼吸。这声“云鼓”，既非人为击打，亦非纯粹自然风响，而是地理、建筑、气象与人文信仰共同谱写的神秘交响，使云鼓悬空寺不仅是一座宗教场所，更成为横断山中一座会“发声”的活态文化地标。</p>
+</div>
+</body>
+
+</html>

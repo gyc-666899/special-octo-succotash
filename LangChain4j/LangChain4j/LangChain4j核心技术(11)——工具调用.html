@@ -1,0 +1,188 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(11)——工具调用</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="_0"></a>工具调用概述</h1>
+<p>LangChain4j的工具调用用于将大语言模型与Java应用中的外部能力连接起来。大语言模型擅长理解自然语言、分析用户意图并组织回答，但它本身并不直接掌握应用中的实时数据，也不会主动访问数据库、调用业务接口或执行Java方法。工具调用提供了一种扩展方式：开发者可以将某些Java方法声明为工具，使模型在处理用户请求时，根据问题内容判断是否调用这些方法，并利用方法返回结果生成最终回答。</p>
+<p>工具调用的价值在于弥补大语言模型“只能生成文本”的局限。在很多业务场景中，用户提出的问题并不只是要求模型解释概念或生成文字，而是希望系统查询某个状态、获取某个数据或完成某个操作。例如，用户询问订单状态、库存数量、天气情况、课程安排或账户信息时，真实答案通常来自数据库、第三方接口或业务服务，而不是来自模型自身。此时，如果模型直接回答，容易出现不准确甚至编造结果；如果通过工具调用先获取真实数据，再基于数据生成回复，回答就更可靠，也更符合业务系统的实际状态。</p>
+<p>在LangChain4j中，工具调用通常通过Java方法实现。开发者先定义一个普通方法，并将其标记为可供模型调用的工具。模型接收到用户问题后，会根据工具说明和参数信息判断是否需要调用工具；如果需要调用，LangChain4j会将模型发起的工具调用请求映射到对应的Java方法，并执行该方法。方法执行完成后，返回结果会重新进入模型上下文，由模型继续组织面向用户的自然语言回答。由此可见，模型并不直接执行Java代码，真正执行工具的是Java应用；模型负责理解用户意图并决定调用哪个工具以及传入哪些参数。</p>
+<p>工具调用与普通聊天调用的区别在于，它在模型生成最终回答之前增加了外部执行环节。普通聊天调用主要依赖模型根据已有上下文直接生成文本；工具调用则允许模型在必要时先获取外部结果，再生成回答。以订单查询为例，用户询问“订单1001的状态是什么”时，模型本身并不知道该订单的真实状态，但可以请求调用订单查询工具。工具方法返回订单状态后，模型再将结果整理为自然语言回复。这样，回答中的业务信息来自Java方法或外部系统，而不是模型凭空生成。</p>
+<p>因此，工具调用可以理解为大语言模型与业务系统之间的桥梁。它使模型不仅能够“回答问题”，还能够在应用程序的配合下“使用工具获取信息或执行操作”。对于LangChain4j入门学习而言，可以先从简单的本地Java方法开始，例如订单状态查询、库存查询、天气查询或课程表查询。先理解模型如何识别调用意图、LangChain4j如何执行工具方法、工具结果如何返回给模型，再进一步扩展到数据库查询、第三方接口调用和复杂业务流程，会更加清晰。</p>
+<h1><a id="_12"></a>工具调用案例</h1>
+<h2><a id="SpringBoot_14"></a>创建SpringBoot项目</h2>
+<p>与以往创建方式完全一样，不再赘述。</p>
+<h2><a id="_17"></a>添加依赖</h2>
+<pre><code class="prism language-bash"><span class="token operator">&lt;</span>dependencies<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot Web依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-web<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot测试依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-test<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>scope<span class="token operator">&gt;</span>test<span class="token operator">&lt;</span>/scope<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j OpenAI Spring Boot依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-open-ai-spring-boot-starter<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j Spring Boot基础集成依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-spring-boot-starter<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- Spring Boot WebFlux依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>org.springframework.boot<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>spring-boot-starter-webflux<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+    <span class="token operator">&lt;</span><span class="token operator">!</span>-- LangChain4j Reactor依赖 --<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>dependency<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>groupId<span class="token operator">&gt;</span>dev.langchain4j<span class="token operator">&lt;</span>/groupId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>artifactId<span class="token operator">&gt;</span>langchain4j-reactor<span class="token operator">&lt;</span>/artifactId<span class="token operator">&gt;</span>
+        <span class="token operator">&lt;</span>version<span class="token operator">&gt;</span><span class="token number">1.16</span>.3-beta2<span class="token operator"><span class="token file-descriptor important">6</span>&lt;</span>/version<span class="token operator">&gt;</span>
+    <span class="token operator">&lt;</span>/dependency<span class="token operator">&gt;</span>
+
+<span class="token operator">&lt;</span>/dependencies<span class="token operator">&gt;</span>
+</code></pre>
+<h2><a id="_63"></a>编写配置文件</h2>
+<pre><code class="prism language-bash"><span class="token assign-left variable">spring.application.name</span><span class="token operator">=</span>LangChain4jTools
+langchain4j.open-ai.streaming-chat-model.base-url<span class="token operator">=</span>https://dashscope.aliyuncs.com/compatible-mode/v1
+langchain4j.open-ai.streaming-chat-model.api-key<span class="token operator">=</span><span class="token variable">${BAILIAN-API-KEY}</span>
+langchain4j.open-ai.streaming-chat-model.model-name<span class="token operator">=</span>qwen-plus
+langchain4j.open-ai.streaming-chat-model.log-requests<span class="token operator">=</span>true
+langchain4j.open-ai.streaming-chat-model.log-responses<span class="token operator">=</span>true
+<span class="token assign-left variable">logging.level.dev.langchain4j</span><span class="token operator">=</span>debug
+</code></pre>
+<h2><a id="_74"></a>编写工具</h2>
+<p>定义了一个订单查询工具类，用于为LangChain4j的工具调用提供可执行的业务方法。</p>
+<p><code>@Component</code>用于将<code>OrderTool</code>注册为Spring容器中的Bean。该类被Spring管理后，才能在AI Service中作为工具组件使用。由于类名为<code>OrderTool</code>，其默认Bean名称通常为<code>orderTool</code>；在显式装配模式下，可以通过<code>tools = "orderTool"</code>将该工具绑定到当前AI Service。</p>
+<p><code>@Tool("根据订单号查询订单状态")</code>用于将<code>queryOrderStatus</code>方法声明为工具方法。括号中的文字是工具说明，用于帮助模型判断该方法的适用场景。当用户询问订单状态时，模型可以根据该说明选择调用该方法。</p>
+<p><code>@P("订单号")</code>用于说明工具方法参数的含义。这里的<code>orderId</code>表示订单号，模型在发起工具调用时，会从用户输入中提取订单号，并将其作为参数传递给<code>queryOrderStatus</code>方法。</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>agent<span class="token punctuation">.</span>tool<span class="token punctuation">.</span></span><span class="token class-name">P</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>agent<span class="token punctuation">.</span>tool<span class="token punctuation">.</span></span><span class="token class-name">Tool</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>stereotype<span class="token punctuation">.</span></span><span class="token class-name">Component</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">java<span class="token punctuation">.</span>util<span class="token punctuation">.</span></span><span class="token class-name">Map</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@Component</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">OrderTool</span> <span class="token punctuation">{</span>
+
+    <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">final</span> <span class="token class-name">Map</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">,</span> <span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> orderMap <span class="token operator">=</span> <span class="token class-name">Map</span><span class="token punctuation">.</span><span class="token function">of</span><span class="token punctuation">(</span>
+            <span class="token string">"1001"</span><span class="token punctuation">,</span> <span class="token string">"已发货"</span><span class="token punctuation">,</span>
+            <span class="token string">"1002"</span><span class="token punctuation">,</span> <span class="token string">"待支付"</span><span class="token punctuation">,</span>
+            <span class="token string">"1003"</span><span class="token punctuation">,</span> <span class="token string">"已取消"</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token annotation punctuation">@Tool</span><span class="token punctuation">(</span><span class="token string">"根据订单号查询订单状态"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">String</span> <span class="token function">queryOrderStatus</span><span class="token punctuation">(</span><span class="token annotation punctuation">@P</span><span class="token punctuation">(</span><span class="token string">"订单号"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> orderId<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token keyword">return</span> orderMap<span class="token punctuation">.</span><span class="token function">getOrDefault</span><span class="token punctuation">(</span>orderId<span class="token punctuation">,</span> <span class="token string">"未查询到该订单"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+</code></pre>
+<h2><a id="_107"></a>编写业务层</h2>
+<p>定义一个订单服务接口，用于通过 LangChain4j 的 AI Service 将用户请求交给大语言模型处理，并在必要时调用订单查询工具。</p>
+<p><code>@AiService</code> 用于声明当前接口是一个 AI Service。</p>
+<p><code>wiringMode = AiServiceWiringMode.EXPLICIT</code>，表示采用显式装配模式。</p>
+<p><code>streamingChatModel = "openAiStreamingChatModel"</code> 用于指定当前 AI Service 使用的流式聊天模型。</p>
+<p><code>tools = "orderTool"</code> 用于将 Spring 容器中名为 <code>orderTool</code> 的工具 Bean 绑定到当前 AI Service。也就是说，此处tools属性的值为工具类OrderTool的类名的首字母小写形式。</p>
+<p><code>@SystemMessage</code> 用于设置当前服务的系统消息，主要约束模型在该服务中的角色和行为。</p>
+<p><code>getOrderInfo</code> 方法是对外暴露的订单问答方法。<code>@UserMessage</code> 表示 <code>message</code> 参数是用户输入内容，会作为用户消息发送给模型。用户输入“帮我查询订单1001的状态”后，模型会结合系统消息、工具说明和用户消息判断是否调用订单查询工具；如果触发工具调用，LangChain4j 会执行 <code>OrderTool</code> 中对应的工具方法，并将工具返回结果交给模型继续生成最终响应。</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">SystemMessage</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">UserMessage</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span>spring<span class="token punctuation">.</span></span><span class="token class-name">AiService</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">dev<span class="token punctuation">.</span>langchain4j<span class="token punctuation">.</span>service<span class="token punctuation">.</span>spring<span class="token punctuation">.</span></span><span class="token class-name">AiServiceWiringMode</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">reactor<span class="token punctuation">.</span>core<span class="token punctuation">.</span>publisher<span class="token punctuation">.</span></span><span class="token class-name">Flux</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@AiService</span><span class="token punctuation">(</span>wiringMode <span class="token operator">=</span> <span class="token class-name">AiServiceWiringMode</span><span class="token punctuation">.</span><span class="token constant">EXPLICIT</span><span class="token punctuation">,</span>
+        streamingChatModel <span class="token operator">=</span> <span class="token string">"openAiStreamingChatModel"</span><span class="token punctuation">,</span>
+        tools <span class="token operator">=</span> <span class="token string">"orderTool"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">OrderService</span> <span class="token punctuation">{</span>
+
+    <span class="token annotation punctuation">@SystemMessage</span><span class="token punctuation">(</span><span class="token triple-quoted-string string">"""
+            你是一名订单客服助手。
+            当用户询问订单状态时，应根据订单号调用工具查询真实状态。
+            不要编造订单状态。
+            """</span><span class="token punctuation">)</span>
+    <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">getOrderInfo</span><span class="token punctuation">(</span><span class="token annotation punctuation">@UserMessage</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2><a id="_144"></a>编写控制器</h2>
+<p>定义了一个订单查询接口控制器，用于接收浏览器或客户端发送的订单查询请求，并将用户输入转交给 <code>OrderService</code> 处理。</p>
+<p><code>@RestController</code> 表示当前类是一个 REST 风格的控制器，方法返回值会直接写入 HTTP 响应体。<code>@RequestMapping("/myController")</code> 用于设置当前控制器的统一访问前缀，因此该控制器中的接口地址都以 <code>/myController</code> 开头。</p>
+<p><code>@Autowired</code> 用于注入 <code>OrderService</code> 对象。这里注入的并不是普通业务实现类，而是 LangChain4j 根据 <code>@AiService</code> 创建的代理对象。控制器调用 <code>orderService.getOrderInfo(message)</code> 时，实际请求会进入 AI Service 的调用流程，由 LangChain4j 组织模型调用，并在需要时触发工具调用。</p>
+<p>方法上的 <code>@RequestMapping(value = "/chat", produces = "text/html;charset=utf-8")</code> 用于声明具体访问地址和响应格式。结合类上的路径前缀，该接口的完整访问路径为 <code>/myController/chat</code>。<code>produces = "text/html;charset=utf-8"</code> 用于指定响应内容类型和字符编码，避免中文内容在浏览器中显示异常。</p>
+<p><code>@RequestParam("message")</code> 用于从请求参数中获取用户输入内容。例如，请求地址中携带 <code>message=帮我查询订单1001的状态</code> 时，该参数值会被赋给方法中的 <code>message</code> 变量。随后，控制器将该内容传递给 <code>OrderService</code>，由 AI Service 根据用户问题、系统消息和工具配置完成后续处理。</p>
+<p>该方法的返回值类型为 <code>Flux&lt;String&gt;</code>，表示响应内容以流式方式返回。<code>OrderService.getOrderInfo(message)</code> 生成的流式结果会被控制器直接返回给客户端，客户端可以逐段接收模型输出内容。需要注意的是，控制器本身不负责判断是否调用工具，也不直接执行 <code>OrderTool</code> 中的方法；工具调用由 AI Service 和 LangChain4j 在模型调用流程中完成。</p>
+<pre><code class="prism language-java"><span class="token keyword">import</span> <span class="token import"><span class="token namespace">com<span class="token punctuation">.</span>cn<span class="token punctuation">.</span>langchain4jtools<span class="token punctuation">.</span>service<span class="token punctuation">.</span></span><span class="token class-name">OrderService</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>beans<span class="token punctuation">.</span>factory<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">Autowired</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RequestMapping</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RequestParam</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">org<span class="token punctuation">.</span>springframework<span class="token punctuation">.</span>web<span class="token punctuation">.</span>bind<span class="token punctuation">.</span>annotation<span class="token punctuation">.</span></span><span class="token class-name">RestController</span></span><span class="token punctuation">;</span>
+<span class="token keyword">import</span> <span class="token import"><span class="token namespace">reactor<span class="token punctuation">.</span>core<span class="token punctuation">.</span>publisher<span class="token punctuation">.</span></span><span class="token class-name">Flux</span></span><span class="token punctuation">;</span>
+
+<span class="token annotation punctuation">@RestController</span>
+<span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span><span class="token string">"/myController"</span><span class="token punctuation">)</span>
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">OrderController</span> <span class="token punctuation">{</span>
+    <span class="token annotation punctuation">@Autowired</span>
+    <span class="token keyword">private</span> <span class="token class-name">OrderService</span> orderService<span class="token punctuation">;</span>
+    <span class="token annotation punctuation">@RequestMapping</span><span class="token punctuation">(</span>value <span class="token operator">=</span> <span class="token string">"/chat"</span><span class="token punctuation">,</span> produces <span class="token operator">=</span> <span class="token string">"text/html;charset=utf-8"</span><span class="token punctuation">)</span>
+    <span class="token keyword">public</span> <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> <span class="token function">chat</span><span class="token punctuation">(</span><span class="token annotation punctuation">@RequestParam</span><span class="token punctuation">(</span><span class="token string">"message"</span><span class="token punctuation">)</span> <span class="token class-name">String</span> message<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">Flux</span><span class="token generics"><span class="token punctuation">&lt;</span><span class="token class-name">String</span><span class="token punctuation">&gt;</span></span> result <span class="token operator">=</span> orderService<span class="token punctuation">.</span><span class="token function">getOrderInfo</span><span class="token punctuation">(</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2><a id="_179"></a>测试</h2>
+<p>浏览器地址栏中输入：<br>
+http://localhost:8080/myController/chat?message=帮我查询订单1001的状态</p>
+<h2><a id="_183"></a>小结</h2>
+<p>当浏览器访问：</p>
+<pre><code class="prism language-text">http://localhost:8080/myController/chat?message=帮我查询订单1001的状态
+</code></pre>
+<p>请求首先进入 Spring Boot 应用。由于控制器类上配置了 <code>@RequestMapping("/myController")</code>，方法上配置了 <code>@RequestMapping("/chat")</code>，所以该请求会匹配到 <code>OrderController</code> 的 <code>chat</code> 方法。请求参数中的 <code>message</code> 会被 <code>@RequestParam("message")</code> 接收，此时 <code>message</code> 的值就是“帮我查询订单1001的状态”。</p>
+<p>随后，<code>chat</code> 方法调用：</p>
+<pre><code class="prism language-java">orderService<span class="token punctuation">.</span><span class="token function">getOrderInfo</span><span class="token punctuation">(</span>message<span class="token punctuation">)</span>
+</code></pre>
+<p>这里的 <code>orderService</code> 并不是普通的实现类对象，而是 LangChain4j 根据 <code>@AiService</code> 为 <code>OrderService</code> 接口创建的代理对象。因此，调用 <code>getOrderInfo</code> 方法后，程序并不是进入一个手写的业务实现类，而是进入 LangChain4j 的 AI Service 调用流程。</p>
+<p>进入 AI Service 后，LangChain4j 会根据 <code>OrderService</code> 上的配置组织本次模型请求。<code>@SystemMessage</code> 提供系统消息，用于告诉模型它是一名订单客服助手，并要求它在查询订单状态时调用工具，不要编造订单状态；<code>@UserMessage</code> 标注的 <code>message</code> 参数会作为用户消息传给模型；<code>streamingChatModel = "openAiStreamingChatModel"</code> 指定本次使用流式聊天模型；<code>tools = "orderTool"</code> 表示当前 AI Service 可以使用 <code>OrderTool</code> 中定义的工具方法。</p>
+<p>模型接收到用户问题后，会判断用户的意图。由于用户问的是“订单1001的状态”，而当前可用工具中有一个“根据订单号查询订单状态”的工具，模型会判断这个问题应当调用工具处理。此时，模型不会直接执行 Java 方法，而是向 LangChain4j 发起工具调用请求，并给出要调用的工具和参数，例如订单号 <code>1001</code>。</p>
+<p>LangChain4j 接收到工具调用请求后，会根据 <code>tools = "orderTool"</code> 找到 Spring 容器中的 <code>OrderTool</code> 对象，并执行其中带有 <code>@Tool</code> 注解的方法：</p>
+<pre><code class="prism language-java"><span class="token function">queryOrderStatus</span><span class="token punctuation">(</span><span class="token string">"1001"</span><span class="token punctuation">)</span>
+</code></pre>
+<p>该方法根据订单号从 <code>orderMap</code> 中查询订单状态。由于 <code>orderMap</code> 中存在订单 <code>1001</code>，所以方法返回“已发货”。</p>
+<p>工具方法返回结果后，LangChain4j 会把这个结果重新交给模型。模型再根据工具返回的真实结果组织最终回答，例如告诉用户订单 <code>1001</code> 当前状态为“已发货”。由于 <code>getOrderInfo</code> 方法返回的是 <code>Flux&lt;String&gt;</code>，所以最终回答会以流式方式返回给浏览器。</p>
+<p>整个流程可以概括为：</p>
+<pre><code class="prism language-text">浏览器发送请求
+→ Controller 接收 message 参数
+→ Controller 调用 OrderService
+→ OrderService 进入 LangChain4j 的 AI Service 流程
+→ 模型读取系统消息、用户消息和工具说明
+→ 模型判断需要调用订单查询工具
+→ LangChain4j 执行 OrderTool.queryOrderStatus("1001")
+→ 工具返回“已发货”
+→ 模型基于工具结果生成回答
+→ Controller 将 Flux&lt;String&gt; 流式返回给浏览器
+</code></pre>
+<p>这条流程中：<strong>Controller 负责接收 HTTP 请求，OrderService 负责进入 AI Service 流程，模型负责判断是否调用工具，LangChain4j 负责把工具调用请求映射到 Java 方法，OrderTool 负责查询订单状态。</strong></p>
+</div>
+</body>
+
+</html>

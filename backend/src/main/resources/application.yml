@@ -1,0 +1,95 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:300}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:30}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:1000}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:10000}
+    connection-timeout: ${TOMCAT_CONNECTION_TIMEOUT:10s}
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/xml,text/plain,text/css,application/javascript,image/svg+xml
+    min-response-size: 1024
+
+spring:
+  application:
+    name: counselor-manage
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:counselor_manage}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048&useServerPrepStmts=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:mysql123}
+    hikari:
+      pool-name: CounselorHikariPool
+      minimum-idle: ${DB_POOL_MIN_IDLE:8}
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:3000}
+      validation-timeout: ${DB_VALIDATION_TIMEOUT_MS:1000}
+      idle-timeout: ${DB_IDLE_TIMEOUT_MS:600000}
+      max-lifetime: ${DB_MAX_LIFETIME_MS:1800000}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: ${SQL_TIMEOUT_SECONDS:8}
+  global-config:
+    db-config:
+      id-type: auto
+
+jwt:
+  secret: ${JWT_SECRET:counselorSecret123456}
+  expire: ${JWT_EXPIRE:86400000}
+
+oss:
+  enabled: ${OSS_ENABLED:false}
+  endpoint: ${OSS_ENDPOINT:oss-cn-beijing.aliyuncs.com}
+  accessKeyId: ${OSS_ACCESS_KEY_ID:}
+  accessKeySecret: ${OSS_ACCESS_KEY_SECRET:}
+  bucketName: ${OSS_BUCKET_NAME:}
+  publicBaseUrl: ${OSS_PUBLIC_BASE_URL:}
+  dir: ${OSS_DIR:counselor/uploads}
+  signedUrlExpireSeconds: ${OSS_SIGNED_URL_EXPIRE_SECONDS:604800}
+
+ai:
+  provider: ${AI_PROVIDER:deepseek}
+  api-key: ${DEEPSEEK_API_KEY:}
+  base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+  model: ${DEEPSEEK_MODEL:deepseek-v4-flash}
+  profile-cache-ttl-ms: ${AI_PROFILE_CACHE_TTL_MS:180000}
+
+mail:
+  enabled: ${MAIL_ENABLED:false}
+  username: ${QQ_MAIL_USERNAME:}
+  auth-code: ${QQ_MAIL_AUTH_CODE:}
+  smtp-host: ${QQ_MAIL_SMTP_HOST:smtp.qq.com}
+  smtp-port: ${QQ_MAIL_SMTP_PORT:465}
+  imap-host: ${QQ_MAIL_IMAP_HOST:imap.qq.com}
+  imap-port: ${QQ_MAIL_IMAP_PORT:993}
+
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+security:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    capacity: ${RATE_LIMIT_CAPACITY:120}
+    refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:40}

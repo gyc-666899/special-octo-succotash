@@ -1,0 +1,124 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(01)——LangChain4j概述</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><p><img src="https://i-blog.csdnimg.cn/direct/584fd28f3c2b475f9762a0da3151990b.png#pic_center" alt="在这里插入图片描述"></p>
+<h1><a id="LangChain4j_1"></a>LangChain4j概述</h1>
+<p>LangChain4j 的出现与生成式人工智能应用开发的兴起密切相关。2022 年底至 2023 年初，ChatGPT 引发了大语言模型应用开发热潮，Python 和 JavaScript 生态中较早出现了 LangChain、LlamaIndex 等开发框架，而 Java 生态在当时缺少较完整的同类工具。LangChain4j 官方仓库说明，该项目始于 2023 年初，背景正是 Java 生态缺少与 Python、JavaScript 生态相对应的大模型应用开发库。</p>
+<p>LangChain4j 是面向 Java/JVM 生态的大语言模型应用开发库，主要用于简化大语言模型与 Java 应用程序之间的集成工作。它并不提供大模型训练能力，也不等同于某个具体模型服务，而是位于 Java 业务代码与大模型、向量数据库、嵌入模型、工具调用等外部能力之间，为应用开发提供统一的抽象和编程接口。</p>
+<p>从功能定位看，LangChain4j 面向的是大模型应用层开发。它可以用于构建聊天机器人、智能助手、企业知识库问答、文档问答、文本摘要、信息抽取、RAG 应用、工具调用应用以及基于大模型的 Agent 应用。官方文档将其表述为能够为 Java 应用接入 LLM 能力，并通过统一 API 访问主流商业模型、开源模型和向量存储。</p>
+<p>LangChain4j 的官方网站为：https://docs.langchain4j.dev/</p>
+<p>LangChain4j 的开源仓库为：https://github.com/langchain4j/langchain4j</p>
+<h1><a id="LangChainLangChain4j_12"></a>LangChain与LangChain4j的区别</h1>
+<p>LangChain 和 LangChain4j 名称相近，且都服务于大语言模型应用开发，因此初学者容易将二者混淆。但从项目属性和技术生态看，二者并不是同一个框架的简单语言版本关系。</p>
+<p>LangChain 最早主要面向 Python 生态，后来也发展出 JavaScript/TypeScript 版本。当前 LangChain 官方文档将其定位为用于构建 Agent 和 LLM 应用的框架，强调通过模型、工具、提示词、中间件和 LangGraph 等能力构建可定制的 Agent 应用。</p>
+<p>LangChain4j 虽然名称中包含“LangChain”，但官方仓库明确说明：LangChain4j 不是 Python LangChain 的 Java 移植版，而是面向 Java 重新设计的库。它遵循 Java 编程习惯，强调类型安全、POJO、注解、接口、依赖注入和 Fluent API，并且其 API、内部实现和发布周期均独立于 Python LangChain 项目。</p>
+<p>二者的区别可以概括如下。</p>
+
+<table>
+<thead>
+<tr>
+<th>对比维度</th>
+<th>LangChain</th>
+<th>LangChain4j</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主要生态</td>
+<td>Python、JavaScript/TypeScript</td>
+<td>Java、JVM</td>
+</tr>
+<tr>
+<td>项目关系</td>
+<td>独立的大模型应用开发框架</td>
+<td>名称相近，但不是 LangChain 的 Java 移植版</td>
+</tr>
+<tr>
+<td>设计风格</td>
+<td>更贴近 Python、JavaScript 生态的组合式开发方式</td>
+<td>更贴近 Java 生态，强调类型安全、接口、注解、POJO 和依赖注入</td>
+</tr>
+<tr>
+<td>主要使用者</td>
+<td>Python、JavaScript/TypeScript 开发者</td>
+<td>Java、Spring Boot、Quarkus 等 JVM 技术栈开发者</td>
+</tr>
+<tr>
+<td>学习重点</td>
+<td>Agent、工具、LangGraph、LangSmith 等 LangChain 生态能力</td>
+<td>ChatModel、AI Services、Tools、Memory、RAG、Spring Boot 集成等 Java 生态能力</td>
+</tr>
+</tbody>
+</table><p>因此，学习 LangChain4j 时，不宜将其简单理解为“LangChain 的 Java 版”。更准确的表述是：LangChain4j 借鉴了大语言模型应用开发中的通用思想，但它面向 Java 生态独立设计，使用方式、API 风格和工程组织方式都更接近 Java 应用开发习惯。</p>
+<h1><a id="LangChain4jSpring_AI_32"></a>LangChain4j与Spring AI的对比</h1>
+<p>LangChain4j 和 Spring AI 都属于 Java 生态中的大模型应用开发工具，但二者的项目背景、设计重心和适用场景并不完全相同。</p>
+<p>Spring AI 是 Spring 官方生态中的 AI 应用开发框架。Spring AI 官方文档说明，该项目的目标是简化包含人工智能能力的应用开发，并将 Spring 生态中的可移植性、模块化设计、POJO 应用构件等设计原则引入 AI 应用开发领域。Spring AI 文档还明确指出，它借鉴了 LangChain、LlamaIndex 等 Python 项目的经验，但不是这些项目的直接移植。</p>
+<p>LangChain4j 则是独立于 Spring 官方体系之外的 Java 大模型应用开发库。它可以用于普通 Java 项目，也可以通过相应集成模块用于 Spring Boot、Quarkus、Helidon、Micronaut 等框架。官方仓库说明，LangChain4j 提供面向 Quarkus、Spring Boot、Helidon、Micronaut 等框架的一等集成能力。</p>
+<p>二者可以作如下区分。</p>
+
+<table>
+<thead>
+<tr>
+<th>对比维度</th>
+<th>LangChain4j</th>
+<th>Spring AI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>项目归属</td>
+<td>LangChain4j 社区维护的独立 Java 开源项目</td>
+<td>Spring 官方生态项目</td>
+</tr>
+<tr>
+<td>主要定位</td>
+<td>面向 Java/JVM 的大模型应用开发库</td>
+<td>面向 Spring 应用体系的 AI 工程应用框架</td>
+</tr>
+<tr>
+<td>API 风格</td>
+<td>Java 风格明显，强调接口、注解、POJO、Fluent API 和 AI Services</td>
+<td>Spring 风格明显，强调 Spring 抽象、自动配置、Bean 管理和应用工程化</td>
+</tr>
+<tr>
+<td>Spring Boot 集成</td>
+<td>通过专门的 Spring Boot Starter 和集成模块接入</td>
+<td>原生属于 Spring 生态，天然适配 Spring Boot 应用结构</td>
+</tr>
+<tr>
+<td>典型学习入口</td>
+<td>ChatModel、AI Services、Chat Memory、Tools、RAG、Agent</td>
+<td>ChatClient、Model、Advisor、VectorStore、Tool、Auto Configuration</td>
+</tr>
+<tr>
+<td>适合场景</td>
+<td>希望系统学习 Java 生态下 LLM 应用开发，或在不同 JVM 框架中使用统一能力</td>
+<td>已经深度使用 Spring Boot，希望以 Spring 官方方式接入 AI 能力</td>
+</tr>
+</tbody>
+</table><p>从学习角度看，LangChain4j 更适合作为 Java 开发者理解大模型应用开发范式的切入点。它对模型调用、工具调用、对话记忆、RAG、Agent 等概念的组织较为完整。Spring AI 则更适合作为 Spring Boot 项目中的官方工程化方案，尤其适用于已经以 Spring Boot 为主要技术栈的企业应用。二者并非简单替代关系，而是分别体现了 Java 社区独立大模型应用库与 Spring 官方 AI 应用框架的两种发展路径。</p>
+<h1><a id="LangChain4j_53"></a>LangChain4j的主要特点</h1>
+<p>LangChain4j 的第一个特点是符合 Java 编程习惯。官方说明中明确强调，LangChain4j 是从 Java 约定出发设计的库，重视类型安全、POJO、注解、接口、依赖注入和 Fluent API，而不是对 Python LangChain 进行机械移植。</p>
+<p>第二个特点是提供统一 API。不同大模型服务商和向量存储通常具有不同的访问协议、参数格式和返回结构。LangChain4j 通过统一抽象封装模型服务商和嵌入存储，使开发者在切换模型或向量数据库时，可以减少对业务代码的大规模改动。官方仓库说明，LangChain4j 支持 20 多种 LLM 提供方和 30 多种嵌入存储。</p>
+<p>第三个特点是能力覆盖较完整。LangChain4j 不只提供基础模型调用，还提供提示词模板、对话记忆、输出解析、工具调用、Agent、RAG 等常见大模型应用开发能力。官方文档将这些能力归入从底层操作到高层模式的工具集合中。</p>
+<p>第四个特点是同时提供低层组件和高层抽象。低层组件便于开发者直接控制模型调用、消息构造、嵌入生成和向量检索等流程；高层抽象则以 AI Services 为代表。根据官方文档，AI Services 通过声明式接口隐藏与 LLM 及相关组件交互的复杂性，其思想类似 Spring Data JPA 或 Retrofit：开发者定义接口，LangChain4j 提供代理对象实现该接口。AI Services 还支持 Chat Memory、Tools 和 RAG 等高级能力。</p>
+<p>第五个特点是重视 RAG 场景。企业应用中的大模型往往不能只依赖模型训练阶段的已有知识，还要结合企业内部文档、数据库、知识库和业务数据进行回答。LangChain4j 对 RAG 提供了较完整的开发支持，能够覆盖从文档加载、切分、向量化、存储、检索到生成回答的基本流程。官方仓库也明确将 RAG 与工具调用、Agent 一起列为 LangChain4j 的重要能力。</p>
+<p>第六个特点是框架集成较广。LangChain4j 不局限于裸 Java 项目，也可以与 Spring Boot、Quarkus、Helidon、Micronaut 等框架结合使用。对于 Java 后端开发者而言，这意味着 LangChain4j 既可以用于独立学习大模型应用开发，也可以进一步融入已有企业级 Java 应用。</p>
+<h1><a id="_67"></a>总结</h1>
+<p>初学 LangChain4j 时，首先应明确它与大模型本身的关系。LangChain4j 不是模型，也不是训练框架，而是应用开发库。它的作用主要体现在模型接入、提示词组织、上下文管理、工具调用、知识检索和应用流程编排等方面。</p>
+<p>其次，应明确它与 LangChain 的关系。二者名称相近，但 LangChain4j 不是 Python LangChain 的 Java 移植版本。学习 LangChain4j 时，应以 LangChain4j 官方文档、官方示例和对应版本 API 为依据，不宜直接套用 Python LangChain 的代码结构和概念表达。</p>
+<p>再次，应明确它与 Spring AI 的关系。LangChain4j 可以集成到 Spring Boot 项目中，但它本身不是 Spring 官方项目；Spring AI 则是 Spring 官方生态中的 AI 应用开发框架。对于已经熟悉 Spring Boot 的开发者而言，二者都具有学习价值，但学习目的有所不同：LangChain4j 更有助于理解 Java 生态下大模型应用开发的一般流程，Spring AI 更有助于理解 Spring 官方在 AI 工程化方面的抽象方式。</p>
+<p>总体来看，LangChain4j 是 Java 生态中具有代表性的大模型应用开发库。它围绕 Java 开发者的使用习惯，对模型调用、提示词、对话记忆、工具调用、RAG、Agent、向量存储和框架集成等能力进行了较完整的组织。它的价值不在于替代大模型本身，而在于降低 Java 应用接入大模型能力的工程复杂度。</p>
+<p>用一句较为概括的话说，LangChain4j 是一个面向 Java/JVM 生态的大模型应用开发库，它通过统一 API、Java 风格抽象和丰富的集成能力，帮助 Java 开发者在业务应用中接入 LLM、RAG、工具调用和 Agent 等能力。</p>
+</div>
+</body>
+
+</html>

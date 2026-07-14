@@ -1,0 +1,3 @@
+-- 数据库版本管理基线脚本。当前项目默认仍使用 schema.sql 初始化演示库；
+-- 正式生产建议接入 Flyway/Liquibase 后从本目录开始维护增量变更。
+-- V1 对应当前 counselor_manage 初始表结构，内容与 schema.sql 保持一致。

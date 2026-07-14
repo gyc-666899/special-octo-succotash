@@ -1,0 +1,55 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain4j核心技术(02)——获取阿里云百炼API Key</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1><a id="_0"></a>注册阿里云账号</h1>
+<p>在使用通义千问前，请注册阿里云账号。</p>
+<p>阿里云官方地址：<a href="https://www.aliyun.com/">https://www.aliyun.com/</a></p>
+<h1><a id="_4"></a>开通阿里云百炼模型服务</h1>
+<p>阿里云百炼官方地址：<a href="https://bailian.console.aliyun.com/">https://bailian.console.aliyun.com/</a>，请点击开通服务；图示如下：</p>
+<p><img src="https://i-blog.csdnimg.cn/direct/a0647f39cdac4a148345d433b01e4fb9.png" alt="在这里插入图片描述"><br>
+点击确认开通，图示如下：</p>
+<p><img src="https://i-blog.csdnimg.cn/direct/5d538dc9d49e4418a592c22ecf5b5046.png" alt="在这里插入图片描述"></p>
+<h1><a id="API_KEY_12"></a>创建阿里云百炼API KEY</h1>
+<p>在阿里云百炼首页右上角选择API-KEY；图示如下：</p>
+<p><img src="https://i-blog.csdnimg.cn/direct/bc4e0f2669a74f0286b1745f3427e600.png" alt="在这里插入图片描述"></p>
+<p>创建新的API-KEY；图示如下：<br>
+<img src="https://i-blog.csdnimg.cn/direct/81de9fc5443f4ce1827cbfdee9600978.png" alt="在这里插入图片描述"><br>
+创建成功，图示如下：</p>
+<p><img src="https://i-blog.csdnimg.cn/direct/7c8377382f3d4b888ca3588f02fc5750.png" alt="在这里插入图片描述"><br>
+请注意：</p>
+<ul>
+<li>
+<p>1、API Key 仅在创建后显示一次，供用户复制或下载保存，平台采用不可逆的加密存储技术，用户后续无法在控制台中再次查看明文</p>
+</li>
+<li>
+<p>2、请务必妥善保管API KEY，防止泄露相关信息。</p>
+</li>
+</ul>
+<h1><a id="API_KEY_27"></a>配置阿里云百炼API KEY</h1>
+<p>请在环境变量中配置BAILIAN-API-KEY，它的值为您在官网申请的API Key的值；例如：</p>
+<blockquote>
+<p>sk-xxxxxxx1ce2fc7c4846a3db48xxx</p>
+</blockquote>
+<p>图示如下：</p>
+<p><img src="https://i-blog.csdnimg.cn/direct/53acf7cd88184506bbaa717fb2e15672.png" alt="在这里插入图片描述"><br>
+完成以上配置后，请重启IDEA并利用代码验证配置是否正确。利用如下代码获取环境变量中的BAILIAN-API-KEY；代码如下：</p>
+<pre><code class="prism language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">Test</span> <span class="token punctuation">{</span>
+    <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span><span class="token class-name">String</span><span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token class-name">String</span> key <span class="token operator">=</span> <span class="token class-name">System</span><span class="token punctuation">.</span><span class="token function">getenv</span><span class="token punctuation">(</span><span class="token string">"BAILIAN-API-KEY"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token class-name">System</span><span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>key<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+</code></pre>
+</div>
+</body>
+
+</html>
